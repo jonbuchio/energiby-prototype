@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Byg byens energiforsyning – prototype v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F2EFE6; --ink:#1C2A35; --muted:#6B7780; --panel:#FFFFFF; --line:#E4E0D5;
+    --ok:#1FA36B; --ok-soft:#DDF5E9; --bad:#E5484D; --bad-soft:#FDE4E4; --warn:#E8A317; --warn-soft:#FFF1D1;
+    --radius:20px; --shadow:0 2px 0 rgba(28,42,53,.06), 0 10px 30px -12px rgba(28,42,53,.18);
+    --head:'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+    --body:'Nunito', ui-rounded, system-ui, sans-serif;
+    --mono:ui-monospace, 'SF Mono', Menlo, monospace;
+    --accent:#F08C00; --accent-soft:#FFF1D6;
+  }
+  body[data-mode=gym]{--accent:#3B5BDB; --accent-soft:#E7ECFF}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg); color:var(--ink); font-family:var(--body); font-weight:500; min-height:100vh;
+    background-image:radial-gradient(circle at 15% -10%, #fff8e1 0, transparent 40%), radial-gradient(circle at 100% 0, #e3f1ef 0, transparent 35%);}
+  body[data-mode=gym]{background-image:radial-gradient(circle at 15% -10%, #eef1ff 0, transparent 40%), radial-gradient(circle at 100% 0, #e3f1ef 0, transparent 35%)}
+  button{font:inherit; color:inherit; cursor:pointer}
+
+  /* ---------- Header ---------- */
+  header{display:flex; align-items:center; gap:20px; padding:18px 28px 6px; max-width:1600px; margin:0 auto; flex-wrap:wrap}
+  .logo{width:46px; height:46px; border-radius:14px; background:var(--ink); display:grid; place-items:center; font-size:24px; flex:none; box-shadow:var(--shadow)}
+  .htxt{flex:1; min-width:280px}
+  header h1{font-family:var(--head); font-weight:700; font-size:clamp(22px,2.2vw,30px); margin:0; letter-spacing:-.01em}
+  .mission{color:var(--muted); font-size:15px; margin-top:2px}
+  .mission b{color:var(--ink)}
+  .modes{display:flex; background:#fff; border-radius:999px; padding:5px; box-shadow:var(--shadow); gap:4px}
+  .mode{border:0; background:none; border-radius:999px; padding:7px 16px 7px 10px; display:flex; align-items:center; gap:9px; text-align:left; transition:background .2s, color .2s}
+  .mode:hover{background:#F4F1EA}
+  .mode .me{font-size:22px; width:34px; height:34px; display:grid; place-items:center; border-radius:50%; background:#F2EFE6}
+  .mode b{font-family:var(--head); font-weight:600; font-size:16px; display:block; line-height:1.1}
+  .mode small{font-size:12px; color:var(--muted); font-weight:700}
+  .mode.on{background:var(--ink); color:#fff}
+  .mode.on small{color:rgba(255,255,255,.7)}
+  .mode.on .me{background:var(--accent)}
+  .btn{border:0; background:var(--panel); border-radius:999px; padding:10px 18px; font-weight:800; box-shadow:var(--shadow); transition:transform .15s, filter .15s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.5; cursor:not-allowed; transform:none}
+  .btn.primary{background:var(--accent); color:#fff}
+  .btn.dark{background:var(--ink); color:#fff}
+  .btn.sm{padding:7px 14px; font-size:14px}
+  .btn.wide{width:100%; padding:13px; font-size:16px}
+  .lnk{border:0; background:none; font-weight:800; font-size:13px; color:var(--accent); padding:4px 2px}
+  .lnk:hover{text-decoration:underline}
+
+  /* ---------- Stepper ---------- */
+  .stepper{display:flex; align-items:center; gap:6px; max-width:1600px; margin:10px auto 0; padding:0 28px}
+  .step{flex:1; display:flex; gap:10px; align-items:center; background:rgba(255,255,255,.55); border-radius:14px; padding:8px 12px; border:2px solid transparent; text-align:left; min-width:0; color:var(--ink)}
+  .step:not(:disabled):hover{background:#fff}
+  .step:disabled{cursor:default}
+  .step .n{width:28px; height:28px; border-radius:50%; background:#E6E1D4; display:grid; place-items:center; font-family:var(--head); font-weight:600; flex:none; font-size:14px}
+  .step b{font-family:var(--head); font-weight:600; font-size:15px; display:block; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .step small{font-size:12px; color:var(--muted); font-weight:700; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .step > span:last-child{min-width:0}
+  .step.on{background:#fff; border-color:var(--accent); box-shadow:var(--shadow)}
+  .step.on .n{background:var(--accent); color:#fff}
+  .step.done .n{background:var(--ok); color:#fff}
+  .sarr{color:#B9B3A5; font-weight:800}
+
+  /* ---------- Layout ---------- */
+  .game{display:grid; gap:20px; padding:14px 28px 28px; max-width:1600px; margin:0 auto; align-items:start;
+    grid-template-columns:270px minmax(0,1fr) 340px; grid-template-areas:"left stage right"}
+  .colL{grid-area:left; min-width:0; display:flex; flex-direction:column; gap:14px}
+  .stage{grid-area:stage}
+  .colR{grid-area:right; min-width:0}
+  .game[data-layout=research]{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); grid-template-areas:"left stage"}
+  .game[data-layout=research] .colR{display:none}
+  .game[data-layout=research] .stage{position:sticky; top:12px}
+  .game[data-layout=build]{grid-template-columns:320px minmax(0,1fr) 400px}
+  .panel{background:var(--panel); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px}
+  .panel h2{font-family:var(--head); font-weight:600; font-size:18px; margin:0 0 2px}
+  .hint{font-size:13px; color:var(--muted); margin:0 0 14px}
+
+  /* ---------- Shop ---------- */
+  .cards{display:grid; gap:9px}
+  .card{--c:#999; display:grid; grid-template-columns:44px 1fr auto; align-items:center; gap:10px; padding:8px 10px 8px 8px; border-radius:14px; background:#FAF8F3; border:2px solid transparent;
+    cursor:grab; user-select:none; touch-action:none; transition:transform .15s, border-color .15s, background .15s}
+  .card:hover{transform:translateX(3px); border-color:var(--c); background:#fff}
+  .card:active{cursor:grabbing}
+  .card .ico{width:44px; height:44px; border-radius:12px; background:color-mix(in srgb, var(--c) 22%, white); display:grid; place-items:center; font-size:24px}
+  .card .ico svg{width:30px; height:30px}
+  .card b{font-family:var(--head); font-weight:600; font-size:16px; display:block; line-height:1.1}
+  .card small{font-size:12px; color:var(--muted); display:block}
+  .card .type{display:inline-block; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; color:color-mix(in srgb, var(--c) 70%, black); margin-top:2px}
+  .tags{display:flex; flex-direction:column; gap:4px; align-items:flex-end}
+  .tag{font-size:11.5px; font-weight:800; padding:2px 7px; border-radius:999px; white-space:nowrap}
+  .tag.co2{background:#EEF0F2; color:#4a5560}
+  .tag.co2.hi{background:#3A3F45; color:#fff}
+  .tag.co2.mid{background:#FFE2C7; color:#9a4b00}
+  .tag.co2.zero{background:var(--ok-soft); color:#137a4f}
+  .tag.price{background:#FFF3C4; color:#7a5a00}
+  .card.pricey{opacity:.55}
+  .legend-note{font-size:12px; color:var(--muted); margin-top:14px; line-height:1.45; border-top:1px dashed var(--line); padding-top:12px}
+
+  /* ---------- Stage / scene ---------- */
+  .stage{display:flex; flex-direction:column; gap:14px; min-width:0}
+  .scene{position:relative; width:100%; aspect-ratio:1000/625; border-radius:26px; overflow:hidden; box-shadow:var(--shadow); container-type:inline-size; isolation:isolate}
+  .sky{position:absolute; inset:0; opacity:0; transition:opacity 1s ease; z-index:-2}
+  .sky-avg{background:linear-gradient(#8FD3F4 0%, #CFEFFB 45%, #EAF8FD 60%)}
+  .sky-sun{background:linear-gradient(#5EC3F5 0%, #B5E6FB 45%, #FFF3D3 60%)}
+  .sky-cloud{background:linear-gradient(#9AA7B3 0%, #C7CFD6 45%, #DCE1E5 60%)}
+  .sky-wind{background:linear-gradient(#6FB6E0 0%, #BCDDEF 45%, #E2EFF6 60%)}
+  .sky-winter{background:linear-gradient(#2E3A5C 0%, #6B7A9C 45%, #B7C1D6 60%)}
+  .scene[data-day=avg] .sky-avg, .scene[data-day=sun] .sky-sun, .scene[data-day=cloud] .sky-cloud, .scene[data-day=wind] .sky-wind, .scene[data-day=winter] .sky-winter{opacity:1}
+  .scene svg.world{position:absolute; inset:0; width:100%; height:100%}
+  .world *{transition:fill 1s ease, opacity .8s ease}
+  .ground-a{fill:#9ED36A} .ground-b{fill:#7CC255} .ground-c{fill:#68B04A}
+  .scene[data-day=cloud] .ground-a{fill:#93C06A} .scene[data-day=cloud] .ground-b{fill:#74AD57} .scene[data-day=cloud] .ground-c{fill:#5F9C4A}
+  .scene[data-day=winter] .ground-a{fill:#F3F6FA} .scene[data-day=winter] .ground-b{fill:#E1E8F0} .scene[data-day=winter] .ground-c{fill:#CFD9E4}
+  .sun-g{transform-origin:840px 95px; animation:spin 40s linear infinite}
+  .cloud{animation:drift 26s ease-in-out infinite alternate}
+  .cloud.c2{animation-duration:34s} .cloud.c3{animation-duration:30s}
+  @keyframes drift{to{transform:translateX(60px)}}
+  .windline{stroke:#fff; stroke-width:4; stroke-linecap:round; fill:none; stroke-dasharray:60 400; animation:gust 2.2s linear infinite; opacity:.8}
+  .windline:nth-child(2){animation-delay:-.7s} .windline:nth-child(3){animation-delay:-1.4s}
+  @keyframes gust{from{stroke-dashoffset:460} to{stroke-dashoffset:0}}
+  .snow{position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity 1s; z-index:3;
+    background-image:radial-gradient(3px 3px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(2px 2px at 80px 90px, #fff 50%, transparent 51%), radial-gradient(3px 3px at 140px 50px, #fff 50%, transparent 51%), radial-gradient(2px 2px at 170px 140px, #fff 50%, transparent 51%);
+    background-size:200px 160px; animation:snow 6s linear infinite}
+  .scene[data-day=winter] .snow{opacity:.9}
+  @keyframes snow{to{background-position:30px 160px, -20px 160px, 10px 160px, -30px 160px}}
+
+  .win{fill:#3C4A57; transition:fill .6s ease}
+  .win.lit{fill:#FFD95A}
+  .scene[data-day=winter] .win.lit, .scene[data-day=cloud] .win.lit{fill:#FFE27A}
+  .city-glow{fill:#FFD95A; opacity:0; transition:opacity .8s}
+  .bld{fill:#E8E1D3} .bld.b2{fill:#D8CFBE} .bld.b3{fill:#F4EEE2} .roof{fill:#D9674E}
+  .scene[data-day=winter] .bld{fill:#C9CFDA} .scene[data-day=winter] .bld.b2{fill:#B6BECC} .scene[data-day=winter] .bld.b3{fill:#D6DBE4}
+
+  .cable{fill:none; stroke:rgba(28,42,53,.18); stroke-width:6; stroke-linecap:round}
+  .flow{fill:none; stroke-linecap:round; stroke-dasharray:0 26; animation:flow var(--d,1.4s) linear infinite; filter:drop-shadow(0 0 4px rgba(255,255,255,.8))}
+  .flow.rev{animation-direction:reverse}
+  @keyframes flow{to{stroke-dashoffset:-26}}
+
+  /* Slots */
+  .slot{position:absolute; width:14.5%; transform:translate(-50%,-50%); touch-action:none; user-select:none; z-index:4}
+  .slot.sm{width:11.5%}
+  .plot{aspect-ratio:1/0.78; border:3px dashed rgba(255,255,255,.95); border-radius:22%; display:grid; place-items:center; background:rgba(255,255,255,.22);
+    color:#fff; font-family:var(--head); font-size:3.2cqw; font-weight:600; text-shadow:0 1px 4px rgba(0,0,0,.25); transition:transform .2s, background .2s; animation:breathe 2.4s ease-in-out infinite}
+  .plot span{display:block; font-size:1.15cqw; letter-spacing:.06em; text-transform:uppercase; margin-top:-1.6cqw; font-family:var(--body); font-weight:800}
+  .plot.lock{animation:none; opacity:.55}
+  @keyframes breathe{50%{transform:scale(1.04); background:rgba(255,255,255,.32)}}
+  .slot.over .plot{background:rgba(255,255,255,.6); transform:scale(1.12); animation:none}
+  .slot.over .piece{transform:scale(1.08); outline:4px solid #fff}
+
+  .piece{--c:#999; position:relative; background:#fff; border-radius:1.8cqw; padding:.8cqw .6cqw .9cqw; text-align:center; cursor:default;
+    box-shadow:0 .5cqw 0 color-mix(in srgb, var(--c) 70%, black), 0 1.4cqw 2.4cqw -1cqw rgba(0,0,0,.45); border-top:.6cqw solid var(--c); transition:transform .2s, filter .4s}
+  .slot.drag .piece{cursor:grab}
+  .slot.drag .piece:hover{transform:translateY(-.3cqw)}
+  .piece .ico{font-size:3.4cqw; line-height:1; height:4cqw; display:grid; place-items:center}
+  .piece .ico svg{width:4.4cqw; height:4.4cqw}
+  .piece .nm{font-family:var(--head); font-weight:600; font-size:1.45cqw; margin-top:.2cqw}
+  .piece .val{font-family:var(--head); font-weight:700; font-size:1.55cqw; color:color-mix(in srgb, var(--c) 65%, black)}
+  .piece .val.zero{color:var(--bad)}
+  .slot.sm .piece .ico{font-size:2.6cqw; height:3.1cqw} .slot.sm .piece .ico svg{width:3.4cqw; height:3.4cqw}
+  .slot.sm .piece .nm{font-size:1.2cqw} .slot.sm .piece .val{font-size:1.35cqw}
+  .piece .cap{height:.55cqw; border-radius:1cqw; background:#EEE; margin:.35cqw .5cqw 0; overflow:hidden}
+  .piece .cap i{display:block; height:100%; background:var(--c); border-radius:inherit; transition:width .7s cubic-bezier(.2,.8,.2,1)}
+  .piece .rm{position:absolute; top:-1.3cqw; right:-1.1cqw; width:2.5cqw; height:2.5cqw; border-radius:50%; border:0; background:var(--ink); color:#fff; font-size:1.6cqw; line-height:1; display:grid; place-items:center; opacity:0; transition:opacity .15s}
+  .piece:hover .rm, .piece:focus-within .rm{opacity:1}
+  @media (hover:none){ .piece .rm{opacity:1} }
+  .piece.pop{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes pop{0%{transform:scale(.3)} 100%{transform:scale(1)}}
+  .piece.out{filter:grayscale(1); opacity:.85}
+  .piece.out::after{content:'🔧'; position:absolute; top:-1.8cqw; left:-1.3cqw; font-size:2.8cqw; filter:none; animation:wobble 1s ease-in-out infinite}
+  @keyframes wobble{50%{transform:rotate(-20deg)}}
+  .badge-note{position:absolute; left:50%; bottom:-2.2cqw; transform:translateX(-50%); white-space:nowrap; font-size:1.05cqw; font-weight:800; background:var(--ink); color:#fff; padding:.2cqw .7cqw; border-radius:1cqw}
+
+  .edge{position:absolute; top:36.8%; transform:translateY(-50%); background:rgba(255,255,255,.95); border-radius:1.4cqw; padding:.6cqw 1cqw; z-index:5; font-size:1.25cqw; font-weight:800; box-shadow:0 .6cqw 1.6cqw -.6cqw rgba(0,0,0,.35); border-left:.5cqw solid var(--c); line-height:1.25}
+  .edge.l{left:1cqw} .edge.r{right:1cqw; border-left:0; border-right:.5cqw solid var(--c); text-align:right}
+  .edge b{font-family:var(--head); font-weight:600; font-size:1.5cqw; display:block}
+  .edge{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
+
+  .rotor{transform-box:fill-box; transform-origin:center; animation:spin var(--spin,2s) linear infinite}
+  .rotor.still{animation:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .day-badge{position:absolute; left:2cqw; top:2cqw; background:rgba(255,255,255,.9); backdrop-filter:blur(6px); border-radius:2cqw; padding:1cqw 1.6cqw; display:flex; gap:1.1cqw; align-items:center; max-width:48%; z-index:5}
+  .day-badge .di{font-size:3cqw}
+  .day-badge b{font-family:var(--head); font-weight:600; font-size:1.9cqw; display:block}
+  .day-badge small{font-size:1.25cqw; color:var(--muted); display:block; line-height:1.3}
+  .city-alert{position:absolute; left:50%; top:20%; transform:translate(-50%,-50%) scale(.6); background:var(--bad); color:#fff; font-family:var(--head); font-weight:600; font-size:1.8cqw;
+    padding:.8cqw 1.6cqw; border-radius:2cqw; opacity:0; transition:.3s; z-index:5; box-shadow:0 1cqw 2cqw -1cqw rgba(229,72,77,.8); white-space:nowrap}
+  .city-alert.show{opacity:1; transform:translate(-50%,-50%) scale(1); animation:blink 1.2s ease-in-out infinite}
+  .city-alert.good{background:var(--ok); animation:none; box-shadow:0 1cqw 2cqw -1cqw rgba(31,163,107,.8)}
+  .city-alert.surplus{background:#FFC94A; color:#5a3d00; animation:none; box-shadow:0 1cqw 2cqw -1cqw rgba(232,163,23,.8)}
+  .city-alert.warn{background:var(--warn); animation:none}
+  .city-alert.info{background:var(--ink); animation:none; box-shadow:0 1cqw 2cqw -1cqw rgba(28,42,53,.6)}
+  @keyframes blink{50%{filter:brightness(1.25)}}
+  .scene.dim .citylayer{filter:brightness(.82) saturate(.8)}
+
+  /* ---------- Below-scene bars ---------- */
+  .player{display:flex; gap:14px; align-items:center; padding:12px 14px}
+  .ctrl{display:flex; gap:6px}
+  .ctrl button{width:44px; height:44px; border-radius:50%; border:0; background:#F2EFE6; font-size:16px; display:grid; place-items:center; transition:background .15s, transform .1s}
+  .ctrl button:hover{background:#E6E1D4}
+  .ctrl button.play{background:var(--ink); color:#fff; width:52px; height:52px; font-size:18px}
+  .days{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; flex:1}
+  .day{position:relative; border:2px solid transparent; background:#F7F5EF; border-radius:14px; padding:8px 8px 10px; text-align:left; overflow:hidden}
+  .day.on{border-color:var(--accent); background:#fff}
+  .day.todo{opacity:.55}
+  .day .t{display:flex; align-items:center; gap:6px; font-family:var(--head); font-weight:600; font-size:clamp(12px,1vw,14px); line-height:1.1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .day .t em{font-style:normal; font-size:20px}
+  .day .r{font-size:12px; font-weight:800; margin-top:4px}
+  .day .r.ok{color:var(--ok)} .day .r.bad{color:var(--bad)} .day .r.none{color:var(--muted)} .day .r.now{color:var(--accent)}
+  .startbar{display:flex; align-items:center; gap:18px; padding:14px 16px 14px 20px}
+  .startbar .sb-txt{flex:1; font-size:14px; color:var(--muted); line-height:1.45}
+  .startbar .sb-txt b{display:block; color:var(--ink); font-family:var(--head); font-weight:600; font-size:17px}
+  .startbar .btn{padding:14px 22px; font-size:16px; white-space:nowrap}
+  .months{display:grid; grid-template-columns:repeat(12,1fr); gap:5px; flex:1; min-width:0}
+  .mo{border:2px solid transparent; background:#F7F5EF; border-radius:10px; padding:6px 0 7px; font-family:var(--head); font-weight:600; font-size:13px; text-align:center; min-width:0}
+  .mo:hover{background:#EFEBE1}
+  .mo i{display:block; height:5px; border-radius:3px; margin:4px 5px 0; background:#E4E0D5}
+  .mo.on{border-color:var(--accent); background:#fff}
+  .mo.ok i{background:var(--ok)} .mo.bad i{background:var(--bad)} .mo.warn i{background:var(--warn)}
+
+  /* ---------- Board ---------- */
+  .board{display:flex; flex-direction:column; gap:14px}
+  .status{border-radius:var(--radius); padding:16px 18px; display:flex; gap:14px; align-items:center; box-shadow:var(--shadow); background:#fff}
+  .status .si{font-size:30px; width:52px; height:52px; border-radius:16px; display:grid; place-items:center; background:rgba(255,255,255,.6); flex:none}
+  .status b{font-family:var(--head); font-weight:600; font-size:19px; display:block; line-height:1.15}
+  .status small{font-size:13px; display:block; margin-top:2px; opacity:.88}
+  .status.ok{background:var(--ok); color:#fff}
+  .status.bad{background:var(--bad); color:#fff}
+  .status.warn{background:var(--warn); color:#fff}
+  .warns{display:flex; flex-direction:column; gap:6px}
+  .warns:empty{display:none}
+  .warn{font-size:13px; font-weight:700; padding:8px 12px; border-radius:12px; display:flex; gap:8px; align-items:flex-start}
+  .warn.r{background:var(--bad-soft); color:#9b1c20}
+  .warn.y{background:var(--warn-soft); color:#7a5200}
+  .warn.g{background:var(--ok-soft); color:#0f6b44}
+
+  .tile{background:#fff; border-radius:var(--radius); padding:16px 18px; box-shadow:var(--shadow)}
+  .tile h3{margin:0; font-size:12px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); font-weight:800; display:flex; justify-content:space-between; align-items:center; gap:8px}
+  .big{font-family:var(--head); font-weight:600; font-size:34px; line-height:1.05; margin-top:6px; letter-spacing:-.01em}
+  .big small{font-size:16px; color:var(--muted); font-weight:500}
+  .big.md{font-size:26px}
+  .sub{font-size:13px; color:var(--muted); margin-top:2px}
+  .ebar{position:relative; height:30px; border-radius:10px; background:#F0EDE5; margin:16px 0 6px; overflow:visible}
+  .ebar .segs{position:absolute; inset:0; display:flex; border-radius:10px; overflow:hidden}
+  .ebar .seg{height:100%; border-right:2px solid #fff; animation:grow .7s cubic-bezier(.2,.8,.2,1)}
+  @keyframes grow{from{transform:scaleX(0); transform-origin:left}}
+  .ebar .gap{height:100%; background:repeating-linear-gradient(135deg, var(--bad-soft) 0 6px, #F7B9BB 6px 12px)}
+  .ebar .need{position:absolute; top:-7px; bottom:-7px; width:3px; background:var(--ink); border-radius:2px}
+  .ebar .need::after{content:'Behov'; position:absolute; top:-15px; left:50%; transform:translateX(-50%); font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.05em}
+  .elegend{display:flex; flex-wrap:wrap; gap:4px 10px; font-size:12px; color:var(--muted); margin-top:8px}
+  .elegend span{display:flex; align-items:center; gap:4px}
+  .elegend i{width:10px; height:10px; border-radius:3px; display:inline-block}
+  .pct{font-family:var(--head); font-weight:600; font-size:15px; padding:3px 10px; border-radius:999px; text-transform:none; letter-spacing:0}
+  .pct.ok{background:var(--ok-soft); color:#0f6b44} .pct.bad{background:var(--bad-soft); color:#9b1c20} .pct.warn{background:var(--warn-soft); color:#7a5200}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+  .meter{position:relative; height:12px; border-radius:6px; background:#F0EDE5; margin-top:12px}
+  .meter i{position:absolute; left:0; top:0; bottom:0; border-radius:6px; transition:width .7s cubic-bezier(.2,.8,.2,1)}
+  .meter .goal{position:absolute; top:-5px; bottom:-5px; width:2px; background:var(--ink)}
+  .mlabel{font-size:12px; font-weight:800; margin-top:7px}
+  .coins{display:flex; flex-wrap:wrap; gap:4px; margin-top:12px}
+  .coin{width:14px; height:14px; border-radius:50%; background:#EDE9DE}
+  .coin.on{background:#F2C230; box-shadow:inset 0 -2px 0 #C99A14}
+  .coin.over{background:var(--bad); box-shadow:inset 0 -2px 0 #a32428}
+  .dots{display:flex; gap:6px; margin-top:12px}
+  .dot{flex:1; height:12px; border-radius:6px; background:#EDE9DE}
+  .battery{margin-top:12px; display:flex; align-items:center; gap:10px; font-size:13px; font-weight:700}
+  .battery .cell{flex:1; height:16px; border-radius:5px; border:2px solid #00A884; position:relative; padding:2px}
+  .battery .cell::after{content:''; position:absolute; right:-6px; top:3px; width:4px; height:6px; background:#00A884; border-radius:0 2px 2px 0}
+  .battery .cell i{display:block; height:100%; background:#00C896; border-radius:2px; transition:width .7s}
+
+  /* ---------- Folkeskole: year ---------- */
+  .ylog{display:flex; flex-direction:column; gap:4px}
+  .yrow{display:grid; grid-template-columns:32px 1fr auto; gap:8px; align-items:start; padding:9px 8px; border-radius:12px}
+  .yrow .yi{font-size:22px; line-height:1.2}
+  .yrow b{font-family:var(--head); font-weight:600; font-size:14.5px; display:block; line-height:1.15}
+  .yrow small{font-size:12px; color:var(--muted); display:block}
+  .yrow .ys{font-size:16px}
+  .yrow.now{background:var(--accent-soft); box-shadow:inset 0 0 0 2px var(--accent)}
+  .yrow.todo{opacity:.5}
+  .chips{display:flex; flex-wrap:wrap; gap:4px; margin-top:5px}
+  .ch{font-size:11.5px; font-weight:800; padding:2px 8px; border-radius:999px; background:#EEF0F2; color:#4a5560; white-space:nowrap}
+  .ch.m{background:#FFF3C4; color:#7a5a00} .ch.c{background:#E2E4E7; color:#33393f} .ch.s{background:var(--bad-soft); color:#9b1c20}
+  .ch.g{background:var(--ok-soft); color:#0f6b44} .ch.e{background:#E1F0FB; color:#0b5394}
+  button.ch{border:0; cursor:pointer} button.ch:hover{filter:brightness(.95)}
+  .event{background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; animation:slidein .45s cubic-bezier(.2,.8,.2,1)}
+  @keyframes slidein{from{transform:translateY(10px); opacity:0}}
+  .ev-h{padding:16px 18px; display:flex; gap:12px; align-items:flex-start}
+  .ev-h .ei{font-size:32px; line-height:1}
+  .ev-h small{font-size:11.5px; text-transform:uppercase; letter-spacing:.07em; font-weight:800; opacity:.85; display:block}
+  .ev-h b{font-family:var(--head); font-weight:600; font-size:20px; display:block; line-height:1.15}
+  .ev-h span{font-size:13px; display:block; margin-top:3px; opacity:.92}
+  .event.deficit .ev-h{background:var(--bad); color:#fff}
+  .event.surplus .ev-h{background:#FFC94A; color:#5a3d00}
+  .event.ok .ev-h{background:var(--ok); color:#fff}
+  .event.dark .ev-h{background:#3A3F45; color:#fff}
+  .ev-b{padding:14px 16px 16px}
+  .ev-sum{font-size:14px; line-height:1.45; margin:0 0 12px}
+  .ev-q{font-family:var(--head); font-weight:600; font-size:16px; margin:4px 0 8px}
+  .opts{display:grid; gap:8px}
+  .opt{display:grid; grid-template-columns:34px 1fr; gap:10px; align-items:start; text-align:left; border:2px solid #EEEAE0; background:#FAF8F3; border-radius:14px; padding:10px 12px 10px 10px; transition:border-color .15s, background .15s, transform .1s}
+  .opt:hover:not(:disabled){border-color:var(--ink); background:#fff; transform:translateY(-1px)}
+  .opt:disabled{opacity:.45; cursor:not-allowed}
+  .opt .oi{font-size:24px; line-height:1.1}
+  .opt b{font-family:var(--head); font-weight:600; font-size:15.5px; display:block}
+  .opt small{font-size:12.5px; color:var(--muted); display:block; line-height:1.35}
+  .acts{display:flex; flex-direction:column; gap:5px; margin-bottom:12px}
+  .act{font-size:13px; font-weight:700; background:#F6F3EC; border-radius:10px; padding:7px 10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .act .chips{margin:0}
+  .ev-res{font-size:14px; font-weight:800; padding:10px 12px; border-radius:12px; margin-bottom:12px}
+  .ev-res.ok{background:var(--ok-soft); color:#0f6b44} .ev-res.bad{background:var(--bad-soft); color:#9b1c20}
+  .stats{display:grid; grid-template-columns:1fr 1fr; gap:12px 16px; margin-top:10px}
+  .stat small{font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
+  .stat .v{font-family:var(--head); font-weight:600; font-size:24px; line-height:1.1}
+  .stat .v.neg{color:var(--bad)} .stat .v.pos{color:var(--ok)}
+
+  /* ---------- Modal ---------- */
+  .modal{position:fixed; inset:0; background:rgba(28,42,53,.5); display:grid; place-items:center; z-index:600; padding:20px; animation:fade .3s}
+  @keyframes fade{from{opacity:0}}
+  .modal .box{background:var(--bg); border-radius:28px; max-width:1120px; width:100%; max-height:calc(100vh - 40px); overflow:auto; padding:26px 28px; box-shadow:0 30px 80px -20px rgba(0,0,0,.5); animation:slidein .4s cubic-bezier(.2,.8,.2,1)}
+  .mhead{display:flex; justify-content:space-between; align-items:flex-start; gap:20px}
+  .mhead small{font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--accent)}
+  .mhead h2{font-family:var(--head); font-weight:700; font-size:30px; margin:2px 0 4px}
+  .mhead p{margin:0; color:var(--muted)}
+  .x{border:0; background:#fff; width:40px; height:40px; border-radius:50%; font-size:20px; box-shadow:var(--shadow); flex:none}
+  .kpis{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:18px 0}
+  .kpi{background:#fff; border-radius:18px; padding:14px 16px; box-shadow:var(--shadow)}
+  .kpi small{font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
+  .kpi .v{font-family:var(--head); font-weight:600; font-size:30px; line-height:1.1; margin-top:4px}
+  .kpi .s{font-size:12.5px; color:var(--muted); margin-top:2px}
+  .box h3{font-family:var(--head); font-weight:600; font-size:19px; margin:20px 0 10px}
+  .ycards{display:grid; grid-template-columns:repeat(5,1fr); gap:10px}
+  .ycard{background:#fff; border-radius:16px; padding:12px; box-shadow:var(--shadow); border-top:5px solid var(--ok); font-size:13px}
+  .ycard.bad{border-top-color:var(--bad)} .ycard.sur{border-top-color:#FFC94A}
+  .ycard .yi{font-size:24px}
+  .ycard b{font-family:var(--head); font-weight:600; font-size:15px; display:block; margin:2px 0}
+  .ycard ul{margin:6px 0 0; padding-left:16px; color:#4a5560}
+  .qs{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .q{background:#fff; border-radius:16px; padding:14px 16px; box-shadow:var(--shadow)}
+  .q b{font-family:var(--head); font-weight:600; font-size:16px; display:block}
+  .q p{margin:6px 0 0; font-size:13.5px; color:#4a5560; line-height:1.45}
+  .mfoot{display:flex; gap:10px; margin-top:20px; flex-wrap:wrap}
+
+  /* ---------- Gymnasium workspace ---------- */
+  .ws{padding:22px 24px}
+  .ws-k{font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--accent)}
+  .ws h2{font-size:24px; margin:2px 0 6px}
+  .ws > p{margin:0 0 6px; color:#4a5560; line-height:1.5; font-size:14.5px}
+  .sec{border-top:1px dashed var(--line); margin-top:18px; padding-top:16px}
+  .sec h4{font-family:var(--head); font-weight:600; font-size:16px; margin:0 0 4px; display:flex; align-items:center; gap:8px}
+  .sec h4 .src{font-family:var(--body); font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; background:#EEF0F2; color:#4a5560; padding:2px 8px; border-radius:999px}
+  .sec .hint{margin-bottom:8px}
+  .chart{background-color:#FBFCFF; background-image:linear-gradient(#EEF1F8 1px, transparent 1px), linear-gradient(90deg,#EEF1F8 1px, transparent 1px); background-size:20px 20px; border-radius:14px; padding:6px; border:1px solid #E6EAF5}
+  .csvg{width:100%; height:auto; display:block}
+  .csvg text{font-family:var(--body); font-size:11px; fill:#6B7780; font-weight:700}
+  .csvg .vl{fill:var(--ink); font-size:10.5px}
+  .csvg .bar{cursor:pointer}
+  .csvg .bar:hover rect.b{filter:brightness(1.08)}
+  .tbl-wrap{overflow-x:auto}
+  .dtable{width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums}
+  .dtable th, .dtable td{padding:6px 7px; border-bottom:1px solid #EEEAE0; text-align:right; white-space:nowrap}
+  .dtable th{font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:800}
+  .dtable td:first-child, .dtable th:first-child{text-align:left}
+  .dtable td.k{display:flex; align-items:center; gap:7px; font-weight:800}
+  .dtable td.k i{width:10px; height:10px; border-radius:3px}
+  .dtable tr.on td{background:var(--accent-soft)}
+  .dtable td.mon{background:var(--accent-soft); font-weight:800}
+  .formula{font-family:var(--mono); background:var(--accent-soft); border-radius:14px; padding:12px 14px; font-size:16px; font-weight:700; margin-top:10px}
+  .formula small{display:block; font-family:var(--body); font-weight:600; color:#4a5560; font-size:12.5px; margin-top:6px; line-height:1.55}
+  .task{background:#F7F8FD; border:2px solid #E3E8F7; border-radius:16px; padding:14px 16px; margin-top:12px; transition:border-color .3s, background .3s}
+  .task.ok{border-color:var(--ok); background:#F1FBF6}
+  .task.bad{border-color:#F3B2B4; background:#FFF8F8}
+  .tq{display:flex; gap:10px; align-items:flex-start; font-weight:800; font-size:14.5px; line-height:1.4}
+  .tn{flex:none; display:inline-grid; place-items:center; min-width:36px; height:24px; border-radius:8px; background:var(--accent); color:#fff; font-family:var(--head); font-weight:600; font-size:13px}
+  .task.ok .tn{background:var(--ok)}
+  .fields{display:flex; flex-wrap:wrap; gap:10px; margin-top:10px}
+  .fld{display:flex; align-items:center; gap:6px; background:#fff; border:2px solid #DDE3F3; border-radius:12px; padding:4px 10px; transition:border-color .2s}
+  .fld:focus-within{border-color:var(--accent)}
+  .fld span{font-size:12px; font-weight:800; color:var(--muted)}
+  .fld input, .fld select{border:0; outline:0; font-family:var(--head); font-weight:600; font-size:18px; width:100px; background:transparent; color:var(--ink); padding:3px 0}
+  .fld select{width:auto; font-size:16px}
+  .fld em{font-style:normal; font-weight:800; font-size:13px; color:var(--muted)}
+  .trow{display:flex; gap:12px; align-items:center; margin-top:10px; flex-wrap:wrap}
+  .fb{font-size:13.5px; font-weight:800; margin-top:8px}
+  .fb.ok{color:#0f6b44} .fb.bad{color:#9b1c20}
+  .work{font-family:var(--mono); font-size:12.5px; background:#fff; border-radius:10px; padding:8px 10px; margin-top:8px; color:#33393f; line-height:1.5}
+  .hintbox{margin-top:8px; background:#FFF8E1; border-radius:10px; padding:8px 10px; font-size:13px; line-height:1.45}
+  .xfer{margin-top:10px}
+  .nextrow{display:flex; justify-content:flex-end; margin-top:18px}
+
+  .inst-list{display:flex; flex-direction:column; gap:7px; margin-top:10px}
+  .inst{--c:#999; display:grid; grid-template-columns:38px 1fr; gap:10px; padding:8px 10px 9px 8px; border-radius:14px; background:#FAF8F3; border-left:4px solid var(--c)}
+  .inst .ico{width:38px; height:38px; border-radius:11px; background:color-mix(in srgb, var(--c) 22%, white); display:grid; place-items:center; font-size:21px}
+  .inst .ico svg{width:27px; height:27px}
+  .in-top{display:flex; justify-content:space-between; align-items:center; gap:8px}
+  .in-top b{font-family:var(--head); font-weight:600; font-size:15px}
+  .num{display:flex; align-items:center; background:#fff; border-radius:10px; border:2px solid #E4E0D5; flex:none}
+  .num:focus-within{border-color:var(--accent)}
+  .num button{border:0; background:none; width:26px; height:30px; font-weight:800; font-size:16px; color:var(--muted)}
+  .num button:hover{color:var(--ink)}
+  .num input{width:50px; border:0; text-align:right; font-family:var(--head); font-weight:600; font-size:16px; outline:0; background:transparent; color:var(--ink)}
+  .num span{font-size:12px; font-weight:800; color:var(--muted); padding:0 2px 0 4px}
+  .calc{font-family:var(--mono); font-size:11px; color:#4a5560; margin-top:5px; line-height:1.45}
+  .inst.zero{opacity:.62}
+  .inst.zero:focus-within{opacity:1}
+  .fromcalc{background:var(--accent-soft); border-radius:14px; padding:10px 12px; font-size:13px}
+  .fromcalc b{font-family:var(--head); font-weight:600}
+  .facts{display:flex; flex-direction:column; gap:6px; margin-top:8px}
+  .fact{font-size:13.5px; font-weight:700; padding:8px 11px; border-radius:11px; display:flex; gap:8px; background:#F6F3EC; line-height:1.4}
+  .fact.r{background:var(--bad-soft); color:#9b1c20} .fact.y{background:var(--warn-soft); color:#7a5200} .fact.g{background:var(--ok-soft); color:#0f6b44}
+  .aq{margin-top:10px}
+  .aq label{font-weight:800; font-size:14px; display:block; margin-bottom:5px}
+  .aq textarea{width:100%; min-height:62px; border:2px solid #DDE3F3; border-radius:12px; padding:8px 10px; font:inherit; font-size:14px; resize:vertical; outline:0; background:#fff}
+  .aq textarea:focus{border-color:var(--accent)}
+  .toggle{display:flex; align-items:center; gap:10px; background:#F6F3EC; border-radius:12px; padding:10px 12px; font-weight:800; font-size:13.5px; width:100%; border:2px solid transparent; text-align:left}
+  .toggle.on{border-color:var(--warn); background:var(--warn-soft)}
+  .toggle .sw{width:36px; height:20px; border-radius:999px; background:#D8D3C6; position:relative; flex:none; transition:background .2s}
+  .toggle .sw::after{content:''; position:absolute; left:2px; top:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:left .2s}
+  .toggle.on .sw{background:var(--warn)} .toggle.on .sw::after{left:18px}
+  .kgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .kgrid .tile{padding:12px 14px}
+  .kgrid .big{font-size:24px}
+  .mrow{display:grid; grid-template-columns:12px 1fr auto 70px; gap:8px; align-items:center; font-size:13px; font-weight:700; padding:3px 0}
+  .mrow i{width:10px; height:10px; border-radius:3px}
+  .mrow .bb{height:7px; border-radius:4px; background:#F0EDE5; overflow:hidden}
+  .mrow .bb u{display:block; height:100%; border-radius:4px}
+  .peakbox{margin-top:10px; padding:10px 12px; border-radius:12px; font-size:13px; font-weight:700; line-height:1.45}
+  .peakbox.ok{background:var(--ok-soft); color:#0f6b44} .peakbox.bad{background:var(--warn-soft); color:#7a5200}
+
+  /* Drag ghost & toast */
+  .ghost{position:fixed; z-index:1000; pointer-events:none; transform:translate(-50%,-60%) rotate(-4deg) scale(1.05); background:#fff; border-radius:16px; padding:10px 14px;
+    box-shadow:0 20px 40px -10px rgba(0,0,0,.4); border-top:5px solid var(--c); display:flex; align-items:center; gap:10px; font-family:var(--head); font-weight:600; font-size:17px}
+  .ghost .gi{font-size:28px; display:grid; place-items:center} .ghost .gi svg{width:32px; height:32px}
+  .ghost.remove{opacity:.6; transform:translate(-50%,-60%) rotate(4deg) scale(.9)}
+  .toast{position:fixed; left:50%; bottom:28px; transform:translate(-50%,30px); background:var(--ink); color:#fff; padding:12px 20px; border-radius:999px; font-weight:700; opacity:0; transition:.3s; z-index:999; pointer-events:none; box-shadow:var(--shadow)}
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+  .shake{animation:shake .4s}
+  @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+  @media (max-width:1250px){
+    .game, .game[data-layout=build]{grid-template-columns:270px minmax(0,1fr); grid-template-areas:"left stage" "right right"}
+    .colR.board{display:grid; grid-template-columns:repeat(2,1fr)}
+    .game[data-layout=research]{grid-template-columns:1fr; grid-template-areas:"stage" "left"}
+    .game[data-layout=research] .stage{position:static}
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .ycards{grid-template-columns:repeat(3,1fr)}
+    .stepper small{display:none}
+  }
+  @media (max-width:820px){
+    .game, .game[data-layout=build], .game[data-layout=research]{grid-template-columns:1fr; grid-template-areas:"stage" "left" "right"; padding:12px}
+    .colR.board{grid-template-columns:1fr}
+    .cards{grid-template-columns:1fr 1fr}
+    .days{overflow-x:auto}
+    header{padding:14px 14px 0}
+    .stepper{padding:0 12px} .sarr{display:none}
+    .qs, .ycards{grid-template-columns:1fr}
+  }
+  @media (prefers-reduced-motion:reduce){ *{animation-duration:0s !important; animation-iteration-count:1 !important} }
+</style>
+</head>
+<body data-mode="fs">
+
+<header>
+  <div class="logo">⚡</div>
+  <div class="htxt">
+    <h1>Byg byens energiforsyning</h1>
+    <div class="mission" id="mission"></div>
+  </div>
+  <div class="modes" role="tablist" aria-label="Målgruppe">
+    <button class="mode" data-act="mode" data-m="fs" role="tab"><span class="me">🎒</span><span><b>Folkeskole</b><small>Byg & beslut</small></span></button>
+    <button class="mode" data-act="mode" data-m="gym" role="tab"><span class="me">🎓</span><span><b>Gymnasium</b><small>Undersøg & beregn</small></span></button>
+  </div>
+  <button class="btn" data-act="reset">↺ Start forfra</button>
+</header>
+<nav class="stepper" id="stepper" aria-label="Trin"></nav>
+
+<main class="game" id="game" data-layout="fs">
+  <div class="colL" id="colL"></div>
+  <section class="stage">
+    <div class="scene" id="scene" data-day="avg">
+      <div class="sky sky-avg"></div><div class="sky sky-sun"></div><div class="sky sky-cloud"></div><div class="sky sky-wind"></div><div class="sky sky-winter"></div>
+      <svg class="world" viewBox="0 0 1000 625" preserveAspectRatio="xMidYMid slice" id="world"></svg>
+      <div class="snow"></div>
+      <div id="slots"></div>
+      <div class="day-badge" id="dayBadge"></div>
+      <div class="city-alert" id="cityAlert"></div>
+    </div>
+    <div id="below"></div>
+  </section>
+  <aside class="colR board" id="colR"></aside>
+</main>
+
+<div id="modal"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   Fælles: energikilder, by og hjælpere
+   (illustrative, forenklede tal – ikke tekniske referenceværdier)
+   ========================================================= */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const fmt = (n,d=2) => (+n).toLocaleString('da-DK',{minimumFractionDigits:d, maximumFractionDigits:d});
+const fmt0 = n => Math.round(n).toLocaleString('da-DK');
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2800); }
+
+const TURBINE = (spin) => `<svg viewBox="0 0 40 40"><path d="M19 18 L18 39 L22 39 L21 18 Z" fill="#9AA7B1"/><g class="rotor ${spin===null?'still':''}" style="--spin:${spin||2}s"><path d="M20 18 L18.5 3 Q20 1 21.5 3 Z" fill="#fff" stroke="#9AA7B1" stroke-width="1"/><path d="M20 18 L18.5 3 Q20 1 21.5 3 Z" fill="#fff" stroke="#9AA7B1" stroke-width="1" transform="rotate(120 20 18)"/><path d="M20 18 L18.5 3 Q20 1 21.5 3 Z" fill="#fff" stroke="#9AA7B1" stroke-width="1" transform="rotate(240 20 18)"/><circle cx="20" cy="18" r="2.4" fill="#5C6B77"/></g></svg>`;
+
+const SOURCES = {
+  sol:  {name:'Sol',       icon:'☀️', max:0.7,  co2:0,   price:2, kind:'vejr',       color:'#F4B400', range:true,  tip:'Giver kun strøm, når solen skinner.'},
+  vind: {name:'Vind',      icon:null, max:1.3,  co2:0,   price:3, kind:'vejr',       color:'#3FB4E8', range:true,  tip:'Giver meget strøm, når det blæser – intet, når det er vindstille.'},
+  kul:  {name:'Kul',       icon:'🏭', max:0.6,  co2:100, price:1, kind:'stabil',     color:'#5A5F66', range:false, tip:'Billig og stabil – men udleder meget CO₂.'},
+  gas:  {name:'Gas',       icon:'🔥', max:0.96, co2:55,  price:2, kind:'regulerbar', color:'#FF8A3D', range:true,  tip:'Kan skrues op, når der mangler strøm. Udleder kun CO₂, når den bruges.'},
+  vand: {name:'Vandkraft', icon:'💧', max:0.72, co2:0,   price:3, kind:'regulerbar', color:'#2D7FD3', range:true,  tip:'Ren og kan reguleres efter behov.'},
+  atom: {name:'Atomkraft', icon:'⚛️', max:1.2,  co2:5,   price:4, kind:'stabil',     color:'#8E5BE0', range:false, tip:'Meget stabil strøm hver dag. Dyr at bygge.'},
+  bio:  {name:'Biomasse',  icon:'🌾', max:0.6,  co2:25,  price:2, kind:'stabil',     color:'#5FA843', range:false, tip:'Afbrænder træ og halm. Stabil, men udleder lidt CO₂.'},
+  bat:  {name:'Batteri',   icon:'🔋', max:0.6,  co2:0,   price:3, kind:'lager',      color:'#00B386', range:true,  tip:'Producerer ikke selv – gemmer overskud til senere.'}
+};
+const ORDER = ['sol','vind','kul','gas','vand','atom','bio','bat'];
+const KIND_LABEL = {vejr:'Vejr', stabil:'Stabil', regulerbar:'Regulerbar', lager:'Lager'};
+const iconHTML = (k, spin) => k==='vind' ? TURBINE(spin) : SOURCES[k].icon;
+
+const CITY = {x:500, y:395};
+const EDGE = {l:{x:0,y:230}, r:{x:1000,y:230}};
+const FS_POS = [{x:115,y:360},{x:265,y:520},{x:500,y:560},{x:735,y:520},{x:885,y:360}];
+const G_POS  = [{x:95,y:310},{x:120,y:455},{x:250,y:555},{x:415,y:565},{x:585,y:565},{x:750,y:555},{x:880,y:455},{x:905,y:310}];
+
+const state = {mode:'fs'};
+let playTimer = null;
+
+/* ---------- Byen (tegnes én gang) ---------- */
+function buildWorld(){
+  const B = [{x:352,w:46,h:80,c:'b2'},{x:398,w:42,h:135,c:''},{x:440,w:58,h:190,c:'b3'},{x:498,w:46,h:118,c:'b2'},{x:544,w:54,h:160,c:''},{x:598,w:44,h:96,c:'b3'}];
+  const baseY = 430; const wins = [];
+  let bld = B.map(b=>{
+    const cols = Math.floor((b.w-10)/13), rows = Math.floor((b.h-18)/17), ox = b.x + (b.w-(cols*13-5))/2;
+    for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) wins.push(`<rect class="win" x="${ox+c*13}" y="${baseY-b.h+10+r*17}" width="8" height="10" rx="1.5"/>`);
+    return `<rect class="bld ${b.c}" x="${b.x}" y="${baseY-b.h}" width="${b.w}" height="${b.h}" rx="3"/>`;
+  }).join('');
+  const H = [{x:310,w:40,h:42},{x:648,w:44,h:46},{x:282,w:30,h:32},{x:694,w:32,h:34}];
+  bld += H.map(h=>{
+    wins.push(`<rect class="win" x="${h.x+h.w/2-5}" y="${baseY-h.h+12}" width="10" height="11" rx="1.5"/>`);
+    return `<rect class="bld b3" x="${h.x}" y="${baseY-h.h}" width="${h.w}" height="${h.h}"/><path class="roof" d="M${h.x-4} ${baseY-h.h} L${h.x+h.w/2} ${baseY-h.h-20} L${h.x+h.w+4} ${baseY-h.h} Z"/>`;
+  }).join('');
+  const T = [[240,445],[770,440],[330,455],[680,456],[190,470],[820,470]];
+  const trees = T.map(([x,y])=>`<rect x="${x-2}" y="${y-6}" width="4" height="14" fill="#7B5A3C"/><circle class="ground-c" cx="${x}" cy="${y-14}" r="13"/>`).join('');
+  $('#world').innerHTML = `
+    <g id="sunG" opacity="0"><g class="sun-g">${Array.from({length:12},(_,i)=>`<rect x="836" y="25" width="8" height="22" rx="4" fill="#FFD23F" transform="rotate(${i*30} 840 95)"/>`).join('')}</g><circle cx="840" cy="95" r="44" fill="#FFD23F"/><circle cx="840" cy="95" r="34" fill="#FFE27A"/></g>
+    <g id="moonG" opacity="0"><circle cx="840" cy="95" r="30" fill="#E9EEF8"/><circle cx="828" cy="86" r="6" fill="#D3DBEA"/><circle cx="850" cy="104" r="4" fill="#D3DBEA"/></g>
+    <g id="cloudsG" opacity="0">
+      <g class="cloud"><ellipse cx="160" cy="110" rx="80" ry="30" fill="#fff"/><ellipse cx="200" cy="90" rx="50" ry="32" fill="#fff"/><ellipse cx="130" cy="96" rx="36" ry="24" fill="#fff"/></g>
+      <g class="cloud c2"><ellipse cx="560" cy="70" rx="90" ry="28" fill="#F4F6F8"/><ellipse cx="600" cy="52" rx="52" ry="30" fill="#F4F6F8"/></g>
+      <g class="cloud c3"><ellipse cx="760" cy="150" rx="70" ry="24" fill="#EEF1F4"/><ellipse cx="800" cy="135" rx="40" ry="24" fill="#EEF1F4"/></g>
+    </g>
+    <g id="windG" opacity="0">
+      <path class="windline" d="M40 170 Q 300 150 520 175 T 980 160"/><path class="windline" d="M0 230 Q 260 210 480 235 T 960 225"/><path class="windline" d="M60 120 Q 320 100 560 125 T 1000 110"/>
+    </g>
+    <path class="ground-a" d="M0 300 Q 250 255 500 290 T 1000 285 V625 H0Z"/>
+    <path class="ground-b" d="M0 400 Q 200 350 420 395 T 1000 380 V625 H0Z"/>
+    <path class="ground-c" d="M0 520 Q 260 470 520 515 T 1000 505 V625 H0Z" opacity=".55"/>
+    <g id="cablesG"></g>
+    <g class="citylayer">
+      <ellipse class="city-glow" id="cityGlow" cx="500" cy="380" rx="230" ry="120" filter="url(#blur)"/>
+      ${trees}${bld}<g id="wins">${wins.join('')}</g>
+      <rect x="270" y="428" width="460" height="8" rx="4" fill="rgba(28,42,53,.18)"/>
+    </g>
+    <g id="flowsG"></g>
+    <defs><filter id="blur"><feGaussianBlur stdDeviation="40"/></filter></defs>`;
+  const w = $$('#wins .win');
+  w.map((_,i)=>i).sort((a,b)=>((a*7919)%97)-((b*7919)%97)).forEach((wi,rank)=>w[wi].dataset.rank = rank/w.length);
+}
+
+const pathFrom = p => `M${p.x} ${p.y} Q${(p.x+CITY.x)/2} ${Math.max(p.y,CITY.y)+10} ${CITY.x} ${CITY.y}`;
+
+function pieceHTML(p){
+  const style = `left:${p.pos.x/10}%; top:${p.pos.y/6.25}%`;
+  if(p.empty) return `<div class="slot ${p.sm?'sm':''}" data-i="${p.i}" style="${style}"><div class="plot ${p.lock?'lock':''}"><div>+<span>Byggegrund</span></div></div></div>`;
+  const s = SOURCES[p.kind];
+  return `<div class="slot filled ${p.sm?'sm':''} ${p.drag?'drag':''}" data-i="${p.i}" style="${style}">
+    <div class="piece ${p.pop?'pop':''} ${p.out?'out':''}" style="--c:${s.color}" title="${s.tip}">
+      ${p.rm?`<button class="rm" data-act="rm" data-i="${p.i}" aria-label="Fjern ${s.name}">×</button>`:''}
+      <div class="ico">${iconHTML(p.kind, p.spin)}</div>
+      <div class="nm">${s.name}</div>
+      <div class="val ${p.valCls||''}">${p.val}</div>
+      <div class="cap"><i style="width:${clamp(p.cap||0,0,100)}%"></i></div>
+      ${p.note?`<div class="badge-note">${p.note}</div>`:''}
+    </div></div>`;
+}
+
+/* o = {scene, sol, vind, badge, pieces, flows, edges, cov, lit, alert} */
+function drawScene(o){
+  const sc = $('#scene');
+  sc.dataset.day = o.scene;
+  $('#sunG').setAttribute('opacity', o.scene==='winter'?0:Math.max(.15, o.sol));
+  $('#moonG').setAttribute('opacity', o.scene==='winter'?1:0);
+  $('#cloudsG').setAttribute('opacity', o.scene==='cloud'?1 : o.scene==='wind'?.7 : .35);
+  $('#windG').setAttribute('opacity', o.vind>=.9?.95 : o.vind>=.4?.4 : 0);
+  $('#dayBadge').innerHTML = o.badge;
+  const edges = o.edges||[];
+  $('#slots').innerHTML = o.pieces.map(pieceHTML).join('') +
+    edges.map(e=>`<div class="edge ${e.side}" style="--c:${e.color}">${e.side==='l'?'':''}<b>${e.title}</b>${e.text}</div>`).join('');
+  $('#cablesG').innerHTML = o.pieces.filter(p=>!p.empty).map(p=>`<path class="cable" d="${pathFrom(p.pos)}"/>`).join('') +
+    edges.map(e=>`<path class="cable" d="${pathFrom(EDGE[e.side])}"/>`).join('');
+  const fl = [...o.flows, ...edges.map(e=>({pos:EDGE[e.side], color:e.color, amt:e.amt, rev:e.rev}))];
+  $('#flowsG').innerHTML = fl.filter(f=>f.amt>0.004).map(f=>{
+    const a = Math.min(f.amt,1.3);
+    return `<path class="flow ${f.rev?'rev':''}" d="${pathFrom(f.pos)}" style="stroke:${f.color}; stroke-width:${7+a*7}; --d:${(1.9-a*.9).toFixed(2)}s"/>`;
+  }).join('');
+  const cov = o.cov;
+  $$('#wins .win').forEach(w=>w.classList.toggle('lit', cov>=0.999 || +w.dataset.rank < cov - 0.001));
+  $('#cityGlow').style.opacity = cov>=0.999 ? .55 : cov*.25;
+  sc.classList.toggle('dim', cov<0.999);
+  const al = $('#cityAlert');
+  if(!o.alert){ al.className='city-alert'; }
+  else { al.className = 'city-alert show '+(o.alert.cls||''); al.textContent = o.alert.text; }
+}
+
+function energyTile(o){
+  const scale = Math.max(o.need*1.3, o.total*1.05, 0.01);
+  const segs = o.segs.filter(s=>s.v>0.001).map(s=>`<div class="seg" title="${s.name}: ${fmt(s.v)} ${o.unit}" style="width:${s.v/scale*100}%; background:${s.color}"></div>`).join('')
+    + (o.gap>0.005?`<div class="gap" style="width:${o.gap/scale*100}%" title="Mangler ${fmt(o.gap)} ${o.unit}"></div>`:'');
+  return `<div class="tile">
+    <h3><span>${o.title}</span><span class="pct ${o.pctCls}">${o.pctTxt}</span></h3>
+    <div class="big">${o.bigTxt}</div>
+    <div class="sub">${o.sub}</div>
+    <div class="ebar"><div class="segs">${segs}</div><div class="need" style="left:calc(${o.need/scale*100}% - 1.5px)"></div></div>
+    <div class="elegend">${o.segs.filter(s=>s.v>0.001).map(s=>`<span><i style="background:${s.color}"></i>${s.name} ${fmt(s.v, o.dec??2)}</span>`).join('') || '<span>Ingen produktion endnu</span>'}</div>
+  </div>`;
+}
+
+/* =========================================================
+   FOLKESKOLE – Byg & beslut
+   ========================================================= */
+const BUDGET = 12, CO2_GOAL = 100, SLOT_COUNT = 5, BAT_SIZE = 0.6;
+const SAVE_MAX = 0.4, RES_MAX = 0.9;
+const FS_AVG = {scene:'avg', sol:.5, vind:.5, demand:3};
+const FS_DAYS = [
+  {season:'Forår',  icon:'🌬️', scene:'wind',   short:'Forår',   name:'Blæsende og solrig forårsdag', sol:.9,  vind:1,   demand:2.7,
+   desc:'Det blæser kraftigt, og solen skinner. Byen bruger lidt mindre strøm end normalt.'},
+  {season:'Sommer', icon:'☀️', scene:'sun',    short:'Sommer',  name:'Varm og vindstille sommerdag', sol:1,   vind:.1,  demand:2.9,
+   desc:'Høj sol – men vindmøllerne står næsten stille.'},
+  {season:'Efterår',icon:'☁️', scene:'cloud',  short:'Efterår', name:'Overskyet og vindstille',      sol:.15, vind:.05, demand:3.1,
+   desc:'Grå himmel og ingen vind. Sol og vind giver næsten intet.'},
+  {season:'Efterår',icon:'🔧', scene:'avg',    short:'Nedbrud', name:'Kraftværksnedbrud!',           sol:.4,  vind:.5,  demand:3.0, outage:true,
+   desc:'Jeres største kraftværk er gået i stykker og leverer ikke strøm i dag.'},
+  {season:'Vinter', icon:'❄️', scene:'winter', short:'Vinter',  name:'Kold og mørk vinterdag',       sol:0,   vind:.15, demand:3.6,
+   desc:'Mørkt og koldt. Byen bruger ekstra strøm til lys og varme.'}
+];
+const FS_STEPS = [['Byg systemet','Vælg 5 energibrikker'],['Året går','5 udfordrende dage'],['Træf valg','Løs underskud og overskud'],['Evaluér året','Hvad lærte I?']];
+
+const fs = {step:1, slots:Array(SLOT_COUNT).fill(null), year:null, lastPlaced:-1, modal:false};
+const fsUsed = () => fs.slots.filter(Boolean);
+const fsSpent = () => fsUsed().reduce((a,k)=>a+SOURCES[k].price,0);
+const fsBatCap = () => fs.slots.filter(k=>k==='bat').length*BAT_SIZE;
+
+function fsSim(day, out=-1){
+  const prod = Array(SLOT_COUNT).fill(0); let base = 0;
+  fs.slots.forEach((k,i)=>{
+    if(!k || i===out) return; const s = SOURCES[k];
+    if(s.kind==='stabil') prod[i] = s.max;
+    else if(k==='sol') prod[i] = s.max*day.sol;
+    else if(k==='vind') prod[i] = s.max*day.vind;
+    base += prod[i];
+  });
+  let need = day.demand - base;
+  ['vand','gas'].forEach(kind=>fs.slots.forEach((k,i)=>{
+    if(k!==kind || i===out || need<=1e-9) return;
+    const p = Math.min(SOURCES[k].max, need); prod[i] = p; need -= p;
+  }));
+  let co2 = 0;
+  fs.slots.forEach((k,i)=>{ if(!k || i===out) return; const s = SOURCES[k];
+    if(s.kind==='stabil') co2 += s.co2; else if(k==='gas') co2 += s.co2*prod[i]/s.max; });
+  const supply = prod.reduce((a,b)=>a+b,0);
+  return {prod, supply, demand:day.demand, need, deficit:Math.max(0,need), surplus:Math.max(0,-need), co2:Math.round(co2), batCap:fsBatCap()};
+}
+function pickOutage(day){
+  const r = fsSim(day); let best = -1, bv = 0.01;
+  fs.slots.forEach((k,i)=>{ if(!k || k==='bat') return; const v = r.prod[i] + (SOURCES[k].kind==='stabil'?.001:0); if(v>bv){bv=v; best=i;} });
+  return best;
+}
+const net = c => c.demand - c.cut - c.sim.supply - c.imp - c.res - c.batOut + c.batIn + c.sold + c.waste;
+
+/* ---------- år-forløb ---------- */
+function startYear(){
+  if(!fsUsed().length){ toast('Placér først nogle energikilder i byen'); return; }
+  if(fsSpent() > BUDGET){ toast(`I er ${fsSpent()-BUDGET} mønter over budget – fjern eller byt en brik`); return; }
+  fs.year = {bat:0, cash:0, co2:0, sat:100, log:[], cur:null, done:false};
+  fs.modal = false;
+  beginDay(0);
+  render();
+  toast('Året begynder! Byen skal klare 5 forskellige dage.');
+}
+function beginDay(i){
+  const y = fs.year, d = FS_DAYS[i];
+  const out = d.outage ? pickOutage(d) : -1;
+  const sim = fsSim(d, out);
+  const c = {i, d, out, sim, demand:d.demand, cut:0, imp:0, res:0, batOut:0, batIn:0, sold:0, waste:0,
+             acts:[], cash:0, co2:sim.co2, extraCo2:0, sat:0, blackout:false, dark:0, used:{}, bat0:y.bat};
+  c.kind = sim.need>0.005 ? 'deficit' : sim.need<-0.005 ? 'surplus' : 'ok';
+  c.resolved = c.kind==='ok';
+  y.cur = c;
+  fs.step = c.resolved ? 2 : 3;
+}
+function fsOptions(c){
+  const y = fs.year, n = net(c);
+  if(c.kind==='deficit'){
+    const hasBat = c.sim.batCap>0;
+    const aBat = Math.min(n, y.bat), aSave = Math.min(n, SAVE_MAX), aRes = Math.min(n, RES_MAX);
+    const impCost = Math.max(1, Math.ceil(n*2)), impCo2 = Math.round(n*15), resCo2 = Math.round(aRes/RES_MAX*50);
+    return [
+      {id:'bat', ic:'🔋', t:'Brug batterierne', d: !hasBat ? 'I har ikke bygget et batteri.' : y.bat<0.005 ? 'Batteriet er tomt – I har ikke gemt strøm fra tidligere dage.' : `Afgiver ${fmt(aBat)} GWh, som I har gemt.`,
+       dis: !hasBat || y.bat<0.005, chips:[['e',`dækker ${fmt(aBat)} GWh`],['g','gratis'],['g','ingen CO₂']]},
+      {id:'save', ic:'🙏', t:'Bed borgerne spare på strømmen', d: c.used.save ? 'I har allerede bedt borgerne spare i dag.' : 'Sluk lys, skru ned for varmen og vent med vasketøjet.',
+       dis: !!c.used.save, chips:[['e',`sparer ${fmt(aSave)} GWh`],['s','−8 tilfredshed']]},
+      {id:'res', ic:'🏭', t:'Start et ekstra kraftværk', d: c.used.res ? 'Reservekraftværket kører allerede for fuld kraft.' : 'Et gammelt oliekraftværk, der kan startes i en nødsituation.',
+       dis: !!c.used.res, chips:[['e',`dækker ${fmt(aRes)} GWh`],['m','−1 🪙'],['c',`+${resCo2} CO₂`]]},
+      {id:'imp', ic:'🌍', t:'Importér strøm fra nabolandet', d:'Køb al den strøm, der mangler. Det er dyrt, og I ved ikke, hvordan den er lavet.',
+       chips:[['e',`dækker ${fmt(n)} GWh`],['m',`−${impCost} 🪙`],['c',`+${impCo2} CO₂`]]},
+      {id:'dark', ic:'🌑', t:'Gør ingenting', d:'Dele af byen må klare sig uden strøm i dag.',
+       chips:[['s',`strømsvigt: −${20+Math.round(n*10)} tilfredshed`]]}
+    ];
+  }
+  const s = -n, room = c.sim.batCap - y.bat, aSt = Math.min(s, Math.max(0,room)), gain = Math.max(1, Math.round(s*1.5));
+  return [
+    {id:'store', ic:'🔋', t:'Gem overskuddet i batterierne', d: c.sim.batCap===0 ? 'I har ikke bygget et batteri.' : room<0.005 ? 'Batteriet er allerede fuldt.' : `Der er plads til ${fmt(room)} GWh mere.`,
+     dis: c.sim.batCap===0 || room<0.005, chips:[['e',`gemmer ${fmt(aSt)} GWh`],['g','kan bruges senere']]},
+    {id:'sell', ic:'🤝', t:'Sælg strømmen til andre byer', d:'Nabobyerne vil gerne købe grøn strøm.',
+     chips:[['m',`+${gain} 🪙`],['g','+2 tilfredshed']]},
+    {id:'waste', ic:'🛑', t:'Sluk for nogle af møllerne og solcellerne', d:'Strømmen kan ikke bruges til noget og går til spilde.',
+     chips:[['c',`${fmt(s)} GWh spildes`]]}
+  ];
+}
+function fsAct(id){
+  const y = fs.year, c = y?.cur; if(!c || c.resolved) return;
+  const n = net(c);
+  if(c.kind==='deficit'){
+    if(id==='bat'){ const a = Math.min(n, y.bat); if(a<0.005) return; y.bat -= a; c.batOut += a;
+      c.acts.push({ic:'🔋', t:`Brugte ${fmt(a)} GWh fra batteriet`, ch:[['g','gratis']]}); }
+    if(id==='save'){ const a = Math.min(n, SAVE_MAX); c.cut += a; c.sat -= 8; c.used.save = 1;
+      c.acts.push({ic:'🙏', t:`Borgerne sparede ${fmt(a)} GWh`, ch:[['s','−8 tilfredshed']]}); }
+    if(id==='res'){ const a = Math.min(n, RES_MAX), co = Math.round(a/RES_MAX*50); c.res += a; c.cash -= 1; c.co2 += co; c.extraCo2 += co; c.used.res = 1;
+      c.acts.push({ic:'🏭', t:`Ekstra kraftværk gav ${fmt(a)} GWh`, ch:[['m','−1 🪙'],['c',`+${co} CO₂`]]}); }
+    if(id==='imp'){ const cost = Math.max(1, Math.ceil(n*2)), co = Math.round(n*15); c.imp += n; c.cash -= cost; c.co2 += co; c.extraCo2 += co;
+      c.acts.push({ic:'🌍', t:`Importerede ${fmt(n)} GWh`, ch:[['m',`−${cost} 🪙`],['c',`+${co} CO₂`]]}); }
+    if(id==='dark'){ const s = 20+Math.round(n*10); c.sat -= s; c.blackout = true; c.dark = n; c.resolved = true;
+      c.acts.push({ic:'🌑', t:`Strømsvigt – ${fmt(n)} GWh manglede`, ch:[['s',`−${s} tilfredshed`]]}); }
+  } else if(c.kind==='surplus'){
+    const s = -n;
+    if(id==='store'){ const a = Math.min(s, c.sim.batCap - y.bat); if(a<0.005) return; y.bat += a; c.batIn += a;
+      c.acts.push({ic:'🔋', t:`Gemte ${fmt(a)} GWh i batteriet`, ch:[['g','til senere']]}); }
+    if(id==='sell'){ const g = Math.max(1, Math.round(s*1.5)); c.sold += s; c.cash += g; c.sat += 2;
+      c.acts.push({ic:'🤝', t:`Solgte ${fmt(s)} GWh til andre byer`, ch:[['m',`+${g} 🪙`],['g','+2 tilfredshed']]}); }
+    if(id==='waste'){ c.waste += s; c.acts.push({ic:'🛑', t:`${fmt(s)} GWh gik til spilde`, ch:[]}); }
+  }
+  if(!c.resolved && Math.abs(net(c))<0.005) c.resolved = true;
+  fs.step = c.resolved ? 2 : 3;
+  render();
+}
+function fsUndo(){ const y = fs.year, c = y.cur; y.bat = c.bat0; beginDay(c.i); render(); }
+function nextDay(){
+  const y = fs.year, c = y.cur; if(!c || !c.resolved) return;
+  y.cash += c.cash; y.co2 += c.co2; y.sat = clamp(y.sat + c.sat, 0, 100); y.log.push(c);
+  if(c.i < FS_DAYS.length-1){ beginDay(c.i+1); }
+  else { y.cur = null; y.done = true; fs.step = 4; fs.modal = true; }
+  render();
+}
+
+/* ---------- FS render ---------- */
+function renderFS(){
+  const y = fs.year;
+  $('#game').dataset.layout = 'fs';
+  if(fs.step===1 || !y) renderFSBuild(); else renderFSYear();
+  $('#modal').innerHTML = fs.modal && y?.done ? fsEvalHTML() : '';
+}
+
+function fsShopHTML(){
+  const cost = fsSpent();
+  return `<div class="panel shop"><h2>Energikilder</h2>
+    <p class="hint">Træk en brik ind på en byggegrund i byen – eller klik på den.</p>
+    <div class="cards">${ORDER.map(k=>{ const s = SOURCES[k], c = s.co2===0?'zero':s.co2>=50?'hi':'mid';
+      const r = s.range ? `0–${fmt(s.max, s.max===0.96||s.max===0.72?2:1)}` : fmt(s.max,1);
+      return `<div class="card ${s.price>BUDGET-cost?'pricey':''}" data-kind="${k}" style="--c:${s.color}" title="${s.tip}">
+        <div class="ico">${iconHTML(k,3)}</div>
+        <div><b>${s.name}</b><small>${r} GWh/dag</small><span class="type">${KIND_LABEL[s.kind]}</span></div>
+        <div class="tags"><span class="tag co2 ${c}">CO₂ ${s.co2}</span><span class="tag price">🪙 ${s.price}</span></div></div>`; }).join('')}</div>
+    <div class="legend-note"><b>Vejr</b> – afhænger af sol og vind.<br><b>Stabil</b> – giver det samme hver dag.<br><b>Regulerbar</b> – skrues op, når byen mangler strøm.<br><b>Lager</b> – gemmer overskud til en anden dag.</div>
+  </div>`;
+}
+
+function renderFSBuild(){
+  const r = fsSim(FS_AVG), n = fsUsed().length, cost = fsSpent(), ok = r.deficit<0.005;
+  const pieces = FS_POS.map((pos,i)=>{
+    const k = fs.slots[i]; if(!k) return {i,pos,empty:true};
+    const s = SOURCES[k]; let val, cap, note = '';
+    if(k==='bat'){ val='lager'; cap=0; note='Bruges i løbet af året'; }
+    else { val = `${fmt(r.prod[i])} GWh`; cap = r.prod[i]/s.max*100;
+      if(s.kind==='regulerbar' && r.prod[i] < s.max-0.005) note = r.prod[i]<0.005 ? 'Ikke nødvendig' : 'Skruet ned'; }
+    return {i, pos, kind:k, val, cap, note, rm:true, drag:true, pop:fs.lastPlaced===i, spin:k==='vind'?1.2:2};
+  });
+  fs.lastPlaced = -1;
+  drawScene({scene:'avg', sol:.5, vind:.5,
+    badge:`<div class="di">📋</div><div><b>Planlægning: en almindelig dag</b><small>Lidt sol og lidt vind. Byen skal bruge 3 GWh. Hvad sker der, når vejret skifter?</small></div>`,
+    pieces, flows: pieces.filter(p=>!p.empty && p.kind!=='bat').map(p=>({pos:p.pos, color:SOURCES[p.kind].color, amt:r.prod[p.i]})),
+    cov: n ? Math.min(1, r.supply/r.demand) : 0,
+    alert: !n ? null : !ok ? {text:`⚡ Strømmangel: ${Math.round(r.deficit/r.demand*100)} % af byen er mørk`} : {cls:'good', text:'💡 Lyset er tændt i hele byen'}});
+
+  $('#colL').innerHTML = fsShopHTML();
+  $('#below').innerHTML = `<div class="panel startbar">
+    <div class="sb-txt"><b>Trin 1: Byg jeres energisystem</b>Diskutér: Hvad er billigst? Hvad er grønnest? Hvad sker der, når det er vindstille? Når I er klar, testes systemet gennem et helt år.</div>
+    <button class="btn primary" data-act="startYear" ${n?'':'disabled'}>Start året ▶</button></div>`;
+
+  // Tavle
+  let cls, ic, title, sub;
+  if(!n){ cls='idle'; ic='👆'; title='Træk energikilder ind i byen'; sub='Start med at placere en brik på en af de fem byggegrunde.'; }
+  else if(!ok){ cls='bad'; ic='🔌'; title=`Byen mangler ${fmt(r.deficit)} GWh`; sub='Jeres system har ikke strøm nok på en almindelig dag.'; }
+  else { cls='ok'; ic='✅'; title='Byen har strøm nok!'; sub='Godt plan – men klarer det sig hele året? Tryk "Start året".'; }
+  const w = [];
+  if(cost > BUDGET) w.push(['r','💸',`I har brugt ${cost} mønter – det er ${cost-BUDGET} over budgettet.`]);
+  if(n && r.co2 > CO2_GOAL) w.push(['y','🏭',`CO₂ er over klimamålet på ${CO2_GOAL} point om dagen.`]);
+  if(n && r.surplus > 0.05) w.push(['y','♻️',`Overskud på ${fmt(r.surplus)} GWh. I løbet af året skal I selv bestemme, hvad I gør med overskud.`]);
+  if(n && !fs.slots.includes('bat')) w.push(['g','🔋','Tip: Et batteri kan gemme overskud fra en blæsende dag til en vindstille dag.']);
+  const agg = {}; fs.slots.forEach((k,i)=>{ if(k && r.prod[i]>0.001) agg[k]=(agg[k]||0)+r.prod[i]; });
+  const co2 = n ? r.co2 : 0, col = co2<=50?'var(--ok)':co2<=CO2_GOAL?'var(--warn)':'var(--bad)';
+  $('#colR').innerHTML = `
+    <div class="status ${cls}"><div class="si">${ic}</div><div><b>${title}</b><small>${sub}</small></div></div>
+    <div class="warns">${w.map(([c,i,t])=>`<div class="warn ${c}"><span>${i}</span><span>${t}</span></div>`).join('')}</div>
+    ${energyTile({title:'Energi', unit:'GWh', need:r.demand, total:r.supply, gap:r.deficit,
+      pctCls: n&&ok?'ok':'bad', pctTxt:`${n?Math.round(r.supply/r.demand*100):0} % dækket`,
+      bigTxt:`${fmt(r.supply)} <small>/ ${fmt(r.demand,1)} GWh</small>`, sub:`Forventet produktion · behov 125 MW i gennemsnit`,
+      segs:Object.entries(agg).map(([k,v])=>({name:SOURCES[k].name, color:SOURCES[k].color, v}))})}
+    <div class="two">
+      <div class="tile"><h3>CO₂ pr. dag</h3><div class="big">${co2} <small>point</small></div>
+        <div class="meter"><i style="width:${Math.min(100,co2/300*100)}%; background:${col}"></i><div class="goal" style="left:${CO2_GOAL/300*100}%"></div></div>
+        <div class="mlabel" style="color:${col}">${co2===0?'Ingen udledning':co2<=50?'Lav udledning':co2<=CO2_GOAL?'Inden for klimamålet':'Over klimamålet!'}</div></div>
+      <div class="tile"><h3>Budget</h3><div class="big" style="${cost>BUDGET?'color:var(--bad)':''}">${cost} <small>/ ${BUDGET}</small></div>
+        <div class="coins">${Array.from({length:Math.max(BUDGET,cost)},(_,i)=>`<span class="coin ${i<cost?(i>=BUDGET?'over':'on'):''}"></span>`).join('')}</div></div>
+    </div>
+    <div class="tile"><h3><span>Energibrikker</span><span>${n} / ${SLOT_COUNT}</span></h3>
+      <div class="dots" id="dots">${fs.slots.map(k=>`<span class="dot" style="${k?`background:${SOURCES[k].color}`:''}"></span>`).join('')}</div></div>`;
+}
+
+function fsViewDay(){ const y = fs.year; return y.cur || y.log[y.log.length-1]; }
+
+function renderFSYear(){
+  const y = fs.year, c = fsViewDay(), d = c.d, n = net(c);
+  const nb = fs.slots.filter(k=>k==='bat').length || 1;
+  const pieces = FS_POS.map((pos,i)=>{
+    const k = fs.slots[i]; if(!k) return {i,pos,empty:true,lock:true};
+    const s = SOURCES[k]; let val, cap, note = '';
+    if(i===c.out){ return {i,pos,kind:k,val:'Ude af drift',valCls:'zero',cap:0,note:'I stykker i dag',out:true,spin:null}; }
+    if(k==='bat'){ val = `${fmt(y.bat/nb)} GWh`; cap = y.bat/c.sim.batCap*100;
+      note = c.batIn>0.001 ? 'Gemmer overskud' : c.batOut>0.001 ? 'Afgiver strøm' : y.bat<0.005 ? 'Tomt' : 'Lager'; }
+    else { val = `${fmt(c.sim.prod[i])} GWh`; cap = c.sim.prod[i]/s.max*100;
+      if(s.kind==='regulerbar' && c.sim.prod[i] < s.max-0.005) note = c.sim.prod[i]<0.005 ? 'Ikke nødvendig' : 'Skruet ned';
+      if(s.kind==='regulerbar' && c.sim.prod[i] >= s.max-0.005 && c.sim.deficit>0) note = 'Fuld kraft'; }
+    return {i,pos,kind:k,val,cap,note, valCls: (s.kind==='vejr' && c.sim.prod[i]<0.05)?'zero':'',
+            spin: k==='vind' ? (d.vind<=0.01?null:0.6/d.vind) : 2};
+  });
+  const flows = pieces.filter(p=>!p.empty && !p.out).map(p=>{
+    if(p.kind==='bat') return {pos:p.pos, color:SOURCES.bat.color, amt:(c.batIn||c.batOut)/nb, rev:c.batIn>0.001};
+    return {pos:p.pos, color:SOURCES[p.kind].color, amt:c.sim.prod[p.i]};
+  });
+  const edges = [];
+  if(c.imp>0.001) edges.push({side:'l', color:'#7D8B96', title:'🌍 Nabolandet', text:`Import ${fmt(c.imp)} GWh`, amt:c.imp});
+  if(c.sold>0.001) edges.push({side:'l', color:'#1FA36B', title:'🤝 Andre byer', text:`Salg ${fmt(c.sold)} GWh`, amt:c.sold, rev:true});
+  if(c.res>0.001) edges.push({side:'r', color:'#B5562B', title:'🏭 Reservekraft', text:`${fmt(c.res)} GWh`, amt:c.res});
+  const needEff = c.demand - c.cut;
+  const cov = n>0.005 ? clamp((needEff-n)/needEff, 0, 1) : 1;
+  let alert;
+  if(c.blackout) alert = {text:`⚡ Strømsvigt: ${Math.round((1-cov)*100)} % af byen er mørk`};
+  else if(!c.resolved && c.kind==='deficit') alert = {text:`⚡ Byen mangler ${fmt(n)} GWh – vælg en løsning`};
+  else if(!c.resolved && c.kind==='surplus') alert = {cls:'surplus', text:`☀️ Overskud: ${fmt(-n)} GWh – hvad gør I med det?`};
+  else alert = {cls:'good', text:'💡 Lyset er tændt i hele byen'};
+  const outName = c.out>=0 ? SOURCES[fs.slots[c.out]].name : null;
+  drawScene({scene:d.scene, sol:d.sol, vind:d.vind, pieces, flows, edges, cov, alert,
+    badge:`<div class="di">${d.icon}</div><div><b>Dag ${c.i+1} · ${d.name}</b><small>${outName?`${outName} er gået i stykker og leverer ikke strøm i dag.`:d.desc} Behov: ${fmt(d.demand,1)} GWh.</small></div>`});
+
+  // Venstre: årets log
+  $('#colL').innerHTML = `<div class="panel"><h2>Jeres år</h2><p class="hint">Fem dage med forskelligt vejr og uventede hændelser.</p>
+    <div class="ylog">${FS_DAYS.map((dd,i)=>{
+      const L = y.log[i], now = y.cur && y.cur.i===i, ref = L || (now?y.cur:null);
+      const st = L ? (L.blackout?'⚡':'✅') : now ? '⏳' : '';
+      const sub = ref ? (ref.kind==='deficit'?`Manglede ${fmt(ref.sim.deficit)} GWh`:ref.kind==='surplus'?`Overskud ${fmt(ref.sim.surplus)} GWh`:'Balance') : dd.name;
+      return `<div class="yrow ${now?'now':''} ${!L&&!now?'todo':''}"><div class="yi">${dd.icon}</div>
+        <div><b>Dag ${i+1} · ${dd.short}</b><small>${sub}</small>
+        ${ref&&ref.acts.length?`<div class="chips">${ref.acts.map(a=>`<span class="ch">${a.ic} ${a.t.replace(/ GWh.*/,' GWh').replace(/^(Brugte|Gemte|Solgte|Importerede) /,'')}</span>`).join('')}</div>`:''}</div>
+        <span class="ys">${st}</span></div>`;
+    }).join('')}</div>
+    <div class="legend-note"><b>Jeres energisystem:</b> ${fsUsed().map(k=>SOURCES[k].name).join(', ')}<br><button class="lnk" data-act="step" data-s="1">← Ændr systemet (året starter forfra)</button></div></div>`;
+
+  $('#below').innerHTML = `<div class="panel player"><div class="days">${FS_DAYS.map((dd,i)=>{
+    const L = y.log[i], now = y.cur && y.cur.i===i;
+    const r = L ? (L.blackout?`<div class="r bad">⚡ Strømsvigt</div>`:`<div class="r ok">✓ Klaret</div>`) : now ? `<div class="r now">● I dag</div>` : `<div class="r none">–</div>`;
+    return `<div class="day ${now?'on':''} ${!L&&!now?'todo':''}"><div class="t"><em>${dd.icon}</em>${dd.short}</div>${r}</div>`;
+  }).join('')}</div></div>`;
+
+  // Højre: hændelse + energi + årets tal
+  const pc = y.cur || {cash:0, co2:0, sat:0};
+  const cash = y.cash + pc.cash, co2 = y.co2 + pc.co2, sat = clamp(y.sat + pc.sat, 0, 100);
+  const satIc = sat>=90?'😃':sat>=75?'🙂':sat>=55?'😐':sat>=35?'😟':'😠';
+  const segs = [];
+  const agg = {}; fs.slots.forEach((k,i)=>{ if(k && k!=='bat' && c.sim.prod[i]>0.001) agg[k]=(agg[k]||0)+c.sim.prod[i]; });
+  Object.entries(agg).forEach(([k,v])=>segs.push({name:SOURCES[k].name, color:SOURCES[k].color, v}));
+  if(c.batOut>0) segs.push({name:'Batteri', color:SOURCES.bat.color, v:c.batOut});
+  if(c.res>0) segs.push({name:'Reservekraft', color:'#B5562B', v:c.res});
+  if(c.imp>0) segs.push({name:'Import', color:'#7D8B96', v:c.imp});
+  const total = segs.reduce((a,s)=>a+s.v,0);
+  $('#colR').innerHTML = fsEventHTML(c) +
+    energyTile({title:'I dag', unit:'GWh', need:needEff, total, gap:Math.max(0,n),
+      pctCls: n>0.005?'bad':'ok', pctTxt:`${Math.round(cov*100)} % dækket`,
+      bigTxt:`${fmt(Math.min(total, needEff))} <small>/ ${fmt(needEff,1)} GWh</small>`,
+      sub: (c.cut>0?`Borgerne sparede ${fmt(c.cut)} GWh · `:'') + (c.kind==='surplus'?`overskud ${fmt(c.sim.surplus)} GWh`:`behov ${fmt(c.demand,1)} GWh`),
+      segs}) +
+    `<div class="tile"><h3><span>Årets regnskab</span><span>Dag ${Math.min(y.log.length+(y.cur?1:0),5)} af 5</span></h3>
+      <div class="stats">
+        <div class="stat"><small>Kasse (drift)</small><div class="v ${cash<0?'neg':cash>0?'pos':''}">${cash>0?'+':''}${cash} 🪙</div><div class="sub">Byggeri: ${fsSpent()} mønter</div></div>
+        <div class="stat"><small>CO₂ i år</small><div class="v">${co2}</div><div class="sub">Mål: under ${CO2_GOAL*5} point</div></div>
+        <div class="stat"><small>Tilfredshed</small><div class="v">${satIc} ${sat} %</div><div class="meter"><i style="width:${sat}%; background:${sat>=75?'var(--ok)':sat>=50?'var(--warn)':'var(--bad)'}"></i></div></div>
+        <div class="stat"><small>Batteri</small>${c.sim.batCap>0?`<div class="v">${fmt(y.bat)} <small style="font-size:13px;color:var(--muted)">/ ${fmt(c.sim.batCap,1)} GWh</small></div><div class="battery" style="margin-top:6px"><div class="cell"><i style="width:${y.bat/c.sim.batCap*100}%"></i></div></div>`:`<div class="v" style="color:var(--muted)">–</div><div class="sub">Intet batteri</div>`}</div>
+      </div></div>`;
+}
+
+function fsEventHTML(c){
+  const y = fs.year;
+  if(y.done) return `<div class="event ok"><div class="ev-h"><div class="ei">🏁</div><div><small>Året er slut</small><b>Godt gået – se, hvordan det gik</b></div></div>
+    <div class="ev-b"><button class="btn primary wide" data-act="openModal">Se evalueringen →</button></div></div>`;
+  const d = c.d, n = net(c), outName = c.out>=0 ? SOURCES[fs.slots[c.out]].name : null;
+  const cls = c.blackout ? 'dark' : c.kind;
+  let sum;
+  if(c.kind==='deficit') sum = `Jeres energisystem leverer <b>${fmt(c.sim.supply)} GWh</b>, men byen skal bruge <b>${fmt(c.demand,1)} GWh</b>. Der mangler <b>${fmt(c.sim.deficit)} GWh</b>.`;
+  else if(c.kind==='surplus') sum = `Jeres system producerer <b>${fmt(c.sim.supply)} GWh</b> – det er <b>${fmt(c.sim.surplus)} GWh</b> mere, end byen bruger i dag.`;
+  else sum = `Jeres system leverer præcis den strøm, byen skal bruge. En rolig dag!`;
+  let body = `<p class="ev-sum">${sum}</p>`;
+  if(c.acts.length) body += `<div class="acts">${c.acts.map(a=>`<div class="act"><span>${a.ic} ${a.t}</span>${a.ch.length?`<span class="chips">${a.ch.map(([k,t])=>`<span class="ch ${k}">${t}</span>`).join('')}</span>`:''}</div>`).join('')}</div>`;
+  if(!c.resolved){
+    body += `<div class="ev-q">${c.kind==='deficit'?`Hvad gør I? Der mangler stadig ${fmt(n)} GWh`:`Hvad gør I med ${fmt(-n)} GWh overskud?`}</div>
+      <div class="opts">${fsOptions(c).map(o=>`<button class="opt" data-act="fsAct" data-o="${o.id}" ${o.dis?'disabled':''}>
+        <span class="oi">${o.ic}</span><span><b>${o.t}</b><small>${o.d}</small>
+        <span class="chips">${o.chips.map(([k,t])=>`<span class="ch ${k}">${t}</span>`).join('')}</span></span></button>`).join('')}</div>`;
+    if(c.acts.length) body += `<div class="trow"><button class="lnk" data-act="fsUndo">↺ Fortryd dagens valg</button></div>`;
+  } else {
+    body += c.blackout ? `<div class="ev-res bad">⚡ Dele af byen var uden strøm i dag. Borgerne er utilfredse.</div>`
+      : c.kind==='ok' ? `<div class="ev-res ok">✓ Ingen beslutninger nødvendige i dag.</div>`
+      : `<div class="ev-res ok">✓ Dagen er løst – lyset er tændt i hele byen.</div>`;
+    body += `<button class="btn primary wide" data-act="nextDay">${c.i<FS_DAYS.length-1?`Næste dag: ${FS_DAYS[c.i+1].short} →`:'Afslut året og evaluér →'}</button>`;
+    if(c.acts.length) body += `<div class="trow" style="justify-content:center"><button class="lnk" data-act="fsUndo">↺ Fortryd og vælg igen</button></div>`;
+  }
+  return `<div class="event ${cls}"><div class="ev-h"><div class="ei">${d.icon}</div><div><small>Dag ${c.i+1} af 5 · ${d.season}</small><b>${d.name}</b>
+    <span>${outName?`${outName} er gået i stykker og kan ikke levere strøm i dag.`:d.desc}</span></div></div><div class="ev-b">${body}</div></div>`;
+}
+
+function fsEvalHTML(){
+  const y = fs.year, L = y.log;
+  const lit = L.filter(c=>!c.blackout).length;
+  const hard = [...L].sort((a,b)=>b.sim.deficit-a.sim.deficit)[0];
+  const cnt = id => L.reduce((a,c)=>a+c.acts.filter(x=>x.ic===id).length,0);
+  const extra = L.reduce((a,c)=>a+c.extraCo2,0), lost = 100 - y.sat;
+  const wasted = L.reduce((a,c)=>a+c.waste,0), sold = L.reduce((a,c)=>a+c.sold,0);
+  const build = fsSpent(), total = build - y.cash;
+  const usedTxt = [['🔋','brugte eller gemte batteristrøm'],['🙏','bad borgerne spare'],['🏭','startede reservekraft'],['🌍','importerede strøm'],['🤝','solgte overskud'],['🌑','lod byen gå mørk']]
+    .map(([ic,t])=>[cnt(ic),t]).filter(([n])=>n).map(([n,t])=>`${t} ${n===1?'én gang':n+' gange'}`);
+  let change;
+  const darkDays = L.filter(c=>c.blackout).map(c=>c.d.short.toLowerCase());
+  if(darkDays.length) change = `Byen gik mørk ${darkDays.join(' og ')}. Hvilken brik kunne have hjulpet netop der – noget stabilt, noget regulerbart eller et lager?`;
+  else if(y.cash < -4) change = `Driften kostede ${-y.cash} mønter, fordi I købte meget strøm udefra. Kunne en anden brik have gjort jer mere selvforsynende?`;
+  else if(wasted > 0.3) change = `I spildte ${fmt(wasted)} GWh. Kunne et (ekstra) batteri have gemt strømmen til en dårlig dag?`;
+  else if(y.co2 > CO2_GOAL*5) change = `I udledte ${y.co2} point CO₂ – mere end målet på ${CO2_GOAL*5}. Hvilken brik udleder mest, og hvad kunne erstatte den?`;
+  else change = `Jeres system klarede året flot. Kunne I gøre det billigere eller endnu grønnere – og hvad ville der ske, hvis vinteren blev endnu koldere?`;
+  return `<div class="modal" data-act="closeBg"><div class="box" role="dialog" aria-label="Evaluering af året">
+    <div class="mhead"><div><small>Trin 4 · Evaluér året</small><h2>Sådan gik jeres år</h2><p>Jeres energisystem: ${fsUsed().map(k=>SOURCES[k].icon? SOURCES[k].icon+' '+SOURCES[k].name : '🌬️ Vind').join(' · ')}</p></div>
+      <button class="x" data-act="closeModal" aria-label="Luk">×</button></div>
+    <div class="kpis">
+      <div class="kpi"><small>💡 Lys i hele byen</small><div class="v">${lit} / 5 dage</div><div class="s">${lit===5?'Ingen strømsvigt hele året!':`${5-lit} dag${5-lit>1?'e':''} med strømsvigt`}</div></div>
+      <div class="kpi"><small>🪙 Økonomi</small><div class="v">${total} mønter</div><div class="s">Byggeri ${build} ${y.cash<=0?'+ drift '+(-y.cash):'− indtægt '+y.cash}</div></div>
+      <div class="kpi"><small>🏭 CO₂ i alt</small><div class="v" style="color:${y.co2>CO2_GOAL*5?'var(--bad)':'var(--ok)'}">${y.co2} point</div><div class="s">Mål: under ${CO2_GOAL*5} · heraf ${extra} fra nødløsninger</div></div>
+      <div class="kpi"><small>😊 Tilfredshed</small><div class="v">${y.sat} %</div><div class="s">${y.sat>=90?'Borgerne er glade':y.sat>=60?'Borgerne er lidt sure':'Borgerne er utilfredse'}</div></div>
+    </div>
+    <h3>Dag for dag</h3>
+    <div class="ycards">${L.map(c=>`<div class="ycard ${c.blackout?'bad':c.kind==='surplus'?'sur':''}"><div class="yi">${c.d.icon}</div><b>${c.d.short}</b>
+      <div>${c.kind==='deficit'?`Manglede ${fmt(c.sim.deficit)} GWh`:c.kind==='surplus'?`Overskud ${fmt(c.sim.surplus)} GWh`:'Balance'}</div>
+      ${c.acts.length?`<ul>${c.acts.map(a=>`<li>${a.t}</li>`).join('')}</ul>`:'<ul><li>Ingen valg nødvendige</li></ul>'}
+      <div class="chips">${c.cash?`<span class="ch m">${c.cash>0?'+':''}${c.cash} 🪙</span>`:''}${c.sat?`<span class="ch ${c.sat<0?'s':'g'}">${c.sat>0?'+':''}${c.sat} 😊</span>`:''}<span class="ch c">${c.co2} CO₂</span></div></div>`).join('')}</div>
+    <h3>Diskutér i gruppen</h3>
+    <div class="qs">
+      <div class="q"><b>1. Hvilke dage var sværest?</b><p>${hard.sim.deficit>0.005?`Jeres sværeste dag var <b>${hard.d.short.toLowerCase()}</b> – der manglede ${fmt(hard.sim.deficit)} GWh. Hvorfor netop den dag?`:'Jeres system manglede aldrig strøm. Hvad gjorde det så robust?'}</p></div>
+      <div class="q"><b>2. Hvilke beslutninger virkede bedst?</b><p>I ${usedTxt.length?usedTxt.join(', '):'behøvede aldrig at træffe valg'}. Hvilket valg ville I tage igen – og hvilket ikke?</p></div>
+      <div class="q"><b>3. Hvad kostede jeres valg?</b><p>Drift: ${y.cash<0?`${-y.cash} mønter brugt`:`${y.cash} mønter tjent`}${sold>0?` (I solgte ${fmt(sold)} GWh)`:''}. Nødløsninger gav ${extra} point CO₂, og borgernes tilfredshed faldt ${lost} procentpoint. Hvad var værst: pris, CO₂ eller sure borgere?</p></div>
+      <div class="q"><b>4. Hvad ville I ændre i energisystemet?</b><p>${change}</p></div>
+    </div>
+    <div class="mfoot"><button class="btn primary" data-act="fsEdit">🔧 Ændr energisystemet</button><button class="btn" data-act="fsReplay">↻ Spil året igen</button><button class="btn" data-act="closeModal">Luk</button></div>
+  </div></div>`;
+}
+
+function fsPlace(kind, i){ fs.slots[i] = kind; fs.lastPlaced = i; render(); }
+function fsRemove(i){ const k = fs.slots[i]; fs.slots[i] = null; render(); if(k) toast(`${SOURCES[k].name} er fjernet`); }
+
+/* =========================================================
+   GYMNASIUM – Undersøg & beregn
+   ========================================================= */
+const MONTHS = ['Januar','Februar','Marts','April','Maj','Juni','Juli','August','September','Oktober','November','December'];
+const MS = ['Jan','Feb','Mar','Apr','Maj','Jun','Jul','Aug','Sep','Okt','Nov','Dec'];
+const DEM = [112,100,99,86,80,74,72,76,82,93,103,118];          // GWh pr. måned  (sum 1.095 GWh = 125 MW i gns.)
+const DIM = [31,28,31,30,31,30,31,31,30,31,30,31];
+const CFS = [.03,.06,.10,.15,.18,.19,.18,.15,.11,.07,.04,.02];   // kapacitetsfaktor sol
+const CFV = [.45,.42,.38,.30,.25,.22,.21,.23,.30,.38,.42,.44];   // kapacitetsfaktor vind
+const MSCENE = ['winter','winter','cloud','wind','sun','sun','sun','sun','wind','cloud','cloud','winter'];
+const MICON = {winter:'❄️', cloud:'☁️', wind:'🌬️', sun:'☀️'};
+const GS = {
+  sol:  {cf:'0,11', g:40,  inv:4,  kr:50,  firm:0,   styr:'Nej – følger solen'},
+  vind: {cf:'0,33', g:12,  inv:10, kr:80,  firm:.05, styr:'Nej – følger vinden'},
+  kul:  {cf:'0,85', g:820, inv:15, kr:400, firm:.85, styr:'Ja, men langsomt', avail:.85},
+  gas:  {cf:'op til 0,90', g:490, inv:7,  kr:650, firm:.95, styr:'Ja, hurtigt', flex:.9},
+  vand: {cf:'op til 0,50', g:24,  inv:25, kr:60,  firm:.95, styr:'Ja – begrænset af vand', flex:.5},
+  atom: {cf:'0,90', g:12,  inv:45, kr:150, firm:.9,  styr:'Nej – kører konstant', avail:.9},
+  bio:  {cf:'0,85', g:230, inv:20, kr:450, firm:.85, styr:'Ja, men langsomt', avail:.85},
+  bat:  {cf:'–',    g:0,   inv:6,  kr:0,   firm:1,   styr:'Ja – lager i 4 timer'}
+};
+const IMP_KR = 900, IMP_G = 350, EXP_KR = 150, LIFE = 25, PEAK_F = 1.4;
+const EXAMPLE = {sol:100, vind:150, kul:0, gas:120, vand:0, atom:0, bio:40, bat:50};
+const GYM_STEPS = [['Energibehov','Data & beregning'],['Energikilder','MW, kapacitetsfaktor, CO₂'],['Byg systemet','Indtast MW'],['Test året','Analysér & sammenlign']];
+const zeroMW = () => Object.fromEntries(ORDER.map(k=>[k,0]));
+const gym = {step:1, mw:zeroMW(), month:0, ans:{}, res:{}, val:{}, hint:{}, facit:{}, notes:{}, saved:[], stress:false, leftKey:''};
+
+function gymMonth(m, mw=gym.mw){
+  const h = DIM[m]*24, D = DEM[m], P = zeroMW();
+  const cfv = (gym.stress && m===0) ? 0.05 : CFV[m];
+  P.sol = mw.sol*CFS[m]*h/1000; P.vind = mw.vind*cfv*h/1000;
+  ['kul','atom','bio'].forEach(k=>P[k] = mw[k]*GS[k].avail*h/1000);
+  let gap = D - (P.sol+P.vind+P.kul+P.atom+P.bio);
+  ['vand','gas'].forEach(k=>{ const mx = mw[k]*GS[k].flex*h/1000; P[k] = Math.min(Math.max(gap,0), mx); gap -= P[k]; });
+  const imp = Math.max(0,gap), exp = Math.max(0,-gap);
+  const peak = D*1000/h*PEAK_F;
+  const firm = ORDER.reduce((a,k)=>a + mw[k]*(k==='vind' && gym.stress && m===0 ? 0 : GS[k].firm), 0);
+  let co2 = imp*IMP_G, cost = imp*IMP_KR/1000 - exp*EXP_KR/1000;
+  ORDER.forEach(k=>{ co2 += P[k]*GS[k].g; cost += P[k]*GS[k].kr/1000; });
+  return {m, h, D, P, imp, exp, prod:ORDER.reduce((a,k)=>a+P[k],0), peak, firm, peakOK: firm >= peak-0.01, co2, cost, cov:(D-imp)/D};
+}
+function gymYear(mw=gym.mw){
+  const ms = MONTHS.map((_,m)=>gymMonth(m,mw));
+  const sum = f => ms.reduce((a,x)=>a+f(x),0);
+  const P = zeroMW(); ms.forEach(x=>ORDER.forEach(k=>P[k]+=x.P[k]));
+  const prod = sum(x=>x.prod), imp = sum(x=>x.imp), exp = sum(x=>x.exp), co2 = sum(x=>x.co2), drift = sum(x=>x.cost);
+  const invest = ORDER.reduce((a,k)=>a+mw[k]*GS[k].inv,0);
+  const totalMW = ORDER.reduce((a,k)=>a+mw[k],0);
+  const top = ORDER.filter(k=>k!=='bat').sort((a,b)=>P[b]-P[a])[0];
+  return {ms, P, prod, imp, exp, co2, drift, invest, annual: invest/LIFE + drift, totalMW, D:1095,
+          impMonths: ms.filter(x=>x.imp>0.5), peakFails: ms.filter(x=>!x.peakOK), top, topShare: prod>0 ? P[top]/prod : 0};
+}
+
+/* ---------- opgaver ---------- */
+const TASKS = {
+  t11:{n:'1.1', q:'Hvor stort er byens samlede elforbrug på et år?', f:[{l:'Årsforbrug', u:'GWh', a:1095, tol:.003}],
+       hint:'Læg de 12 måneders forbrug sammen.', work:'112 + 100 + 99 + … + 103 + 118 = 1.095 GWh'},
+  t12:{n:'1.2', q:'Hvad svarer det til i gennemsnitlig effekt (MW)?', f:[{l:'Gns. effekt', u:'MW', a:125, tol:.02}],
+       hint:'P = E / t. Et år har 8.760 timer, og 1 GWh = 1.000 MWh.', work:'P = 1.095.000 MWh / 8.760 h = 125 MW'},
+  t13:{n:'1.3', q:'Hvilken måned har det største forbrug – og hvor mange gange større er den end den mindste måned?',
+       f:[{l:'Største måned', sel:MONTHS, a:'December'},{l:'Forhold', u:'gange', a:1.64, tol:.02}],
+       hint:'Find største og mindste måned i tabellen, og divider den ene med den anden.', work:'December 118 GWh / juli 72 GWh ≈ 1,64 – vinterforbruget er 64 % højere end sommerens.'},
+  t21:{n:'2.1', q:'Hvor mange MW vindmøller skal byen have for at dække 40 % af årsforbruget med vind?', f:[{l:'Vindkraft', u:'MW', a:151.5, tol:.05}],
+       hint:'40 % af 1.095 GWh = 438 GWh. Isolér P i E = P × CF × t, og husk at regne GWh om til MWh.', work:'P = 438.000 MWh / (0,33 × 8.760 h) ≈ 152 MW', xfer:'vind'},
+  t22:{n:'2.2', q:'Hvor meget energi producerer 100 MW solceller i juli – og i december?',
+       f:[{l:'Juli', u:'GWh', a:13.39, tol:.05},{l:'December', u:'GWh', a:1.49, tol:.08}],
+       hint:'Brug kapacitetsfaktoren for måneden fra grafen. Begge måneder har 31 dage = 744 timer.', work:'Juli: 100 MW × 0,18 × 744 h = 13.392 MWh ≈ 13,4 GWh\nDecember: 100 MW × 0,02 × 744 h = 1.488 MWh ≈ 1,5 GWh (9 gange mindre!)'},
+  t23:{n:'2.3', q:'Et gaskraftværk producerer 200 GWh på et år. Hvor mange ton CO₂ udleder det?', f:[{l:'CO₂', u:'ton', a:98000, tol:.02}],
+       hint:'Regn 200 GWh om til kWh, gang med udledningen i g/kWh, og regn gram om til ton.', work:'200.000.000 kWh × 490 g/kWh = 98.000.000.000 g = 98.000 ton'}
+};
+function num(s){
+  if(s==null) return NaN; s = String(s).trim().replace(/\s/g,''); if(!s) return NaN;
+  if(s.includes(',')) s = s.replace(/\./g,'').replace(',','.');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g,'');
+  return parseFloat(s);
+}
+function gCheck(t){
+  const T = TASKS[t], a = gym.ans[t]||[];
+  const ok = T.f.every((f,i)=> f.sel ? a[i]===f.a : Math.abs(num(a[i])-f.a)/f.a <= f.tol);
+  const empty = T.f.some((f,i)=>!a[i]);
+  gym.res[t] = empty ? 'empty' : ok ? 'ok' : 'bad';
+  if(ok && T.xfer) gym.val[t] = Math.round(num(a[0]));
+  renderGym(true);
+}
+function gFacit(t){
+  const T = TASKS[t];
+  gym.ans[t] = T.f.map(f=> f.sel ? f.a : String(f.a).replace('.',','));
+  gym.facit[t] = true; gym.res[t] = 'ok';
+  if(T.xfer) gym.val[t] = Math.round(T.f[0].a);
+  renderGym(true);
+}
+function taskHTML(t){
+  const T = TASKS[t], a = gym.ans[t]||[], r = gym.res[t];
+  return `<div class="task ${r==='ok'?'ok':r==='bad'?'bad':''}">
+    <div class="tq"><span class="tn">${T.n}</span><span>${T.q}</span></div>
+    <div class="fields">${T.f.map((f,i)=> f.sel
+      ? `<label class="fld"><span>${f.l}</span><select data-tin="${t}" data-f="${i}"><option value="">Vælg…</option>${f.sel.map(o=>`<option ${a[i]===o?'selected':''}>${o}</option>`).join('')}</select></label>`
+      : `<label class="fld"><span>${f.l}</span><input data-tin="${t}" data-f="${i}" value="${a[i]??''}" inputmode="decimal" autocomplete="off" placeholder="?"><em>${f.u}</em></label>`).join('')}</div>
+    <div class="trow"><button class="btn sm dark" data-act="check" data-t="${t}">Tjek svar</button>
+      <button class="lnk" data-act="hint" data-t="${t}">💡 ${gym.hint[t]?'Skjul hint':'Hint'}</button>
+      ${r!=='ok'?`<button class="lnk" data-act="facit" data-t="${t}" style="color:var(--muted)">Vis facit</button>`:''}</div>
+    ${gym.hint[t]?`<div class="hintbox">💡 ${T.hint}</div>`:''}
+    ${r==='ok'?`<div class="fb ok">✓ ${gym.facit[t]?'Facit':'Rigtigt!'}</div><div class="work">${T.work.replace(/\n/g,'<br>')}</div>`:''}
+    ${r==='bad'?`<div class="fb bad">✗ Ikke helt. Tjek enhederne, eller prøv et hint.</div>`:''}
+    ${r==='empty'?`<div class="fb bad">Udfyld alle felter først.</div>`:''}
+    ${r==='ok' && T.xfer?`<div class="xfer"><button class="btn sm primary" data-act="transfer" data-k="${T.xfer}" data-v="${gym.val[t]}">➜ Byg ${gym.val[t]} MW ${SOURCES[T.xfer].name.toLowerCase()} i byen</button></div>`:''}
+  </div>`;
+}
+
+/* ---------- grafer ---------- */
+function chartDemand(sel){
+  const W=560, H=215, L=34, B=184, T=18, bw=(W-L-6)/12, max=130, y=v=>B-(v/max)*(B-T);
+  let g = [0,40,80,120].map(v=>`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#E1E6F2"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`).join('');
+  g += DEM.map((v,i)=>{ const x = L+i*bw+5, on = i===sel;
+    return `<g class="bar" data-act="month" data-m="${i}"><rect x="${L+i*bw}" y="${T-6}" width="${bw}" height="${B-T+6}" fill="${on?'rgba(59,91,219,.07)':'transparent'}"/>
+      <rect class="b" x="${x}" y="${y(v)}" width="${bw-10}" height="${B-y(v)}" rx="4" fill="${on?'var(--accent)':'#9DB2F2'}"/>
+      <text class="vl" x="${x+(bw-10)/2}" y="${y(v)-5}" text-anchor="middle">${v}</text>
+      <text x="${x+(bw-10)/2}" y="${B+16}" text-anchor="middle" style="${on?'fill:var(--ink)':''}">${MS[i]}</text></g>`; }).join('');
+  return `<svg class="csvg" viewBox="0 0 ${W} ${H+8}"><text x="4" y="10">GWh</text>${g}</svg>`;
+}
+function chartCF(sel){
+  const W=560, H=200, L=34, B=170, T=16, bw=(W-L-6)/12, max=.5, y=v=>B-(v/max)*(B-T), x=i=>L+i*bw+bw/2;
+  let g = [0,.1,.2,.3,.4,.5].map(v=>`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#E1E6F2"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmt(v,1)}</text>`).join('');
+  g += `<rect x="${L+sel*bw}" y="${T-6}" width="${bw}" height="${B-T+6}" fill="rgba(59,91,219,.07)"/>`;
+  g += MS.map((m,i)=>`<g class="bar" data-act="month" data-m="${i}"><rect x="${L+i*bw}" y="${T}" width="${bw}" height="${B-T+20}" fill="transparent"/><text x="${x(i)}" y="${B+16}" text-anchor="middle">${m}</text></g>`).join('');
+  [[CFV,'#3FB4E8','Vind'],[CFS,'#F4B400','Sol']].forEach(([arr,c])=>{
+    g += `<polyline points="${arr.map((v,i)=>`${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>`;
+    g += arr.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${i===sel?5:3.5}" fill="#fff" stroke="${c}" stroke-width="2.5"/>${i===sel?`<text class="vl" x="${x(i)+8}" y="${y(v)-6}">${fmt(v,2)}</text>`:''}`).join('');
+  });
+  return `<svg class="csvg" viewBox="0 0 ${W} ${H+8}"><text x="4" y="10">CF</text>${g}
+    <g transform="translate(${W-150},4)"><rect width="10" height="10" rx="2" fill="#3FB4E8"/><text x="15" y="9">Vind</text><rect x="60" width="10" height="10" rx="2" fill="#F4B400"/><text x="75" y="9">Sol</text></g></svg>`;
+}
+const STACK = ['atom','kul','bio','vind','sol','vand','gas'];
+function chartYear(Y, sel){
+  const W=380, H=230, L=30, B=196, T=12, bw=(W-L-4)/12;
+  const max = Math.max(130, ...Y.ms.map(x=>Math.max(x.prod+x.imp, x.D)))*1.06, y=v=>B-(v/max)*(B-T), hh=v=>v/max*(B-T);
+  let g = `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#FDE4E4"/><rect width="3" height="6" fill="#F08A8D"/></pattern></defs>`;
+  const step = max>260?100:50;
+  for(let v=0; v<max; v+=step) g += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#E1E6F2"/><text x="${L-5}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  Y.ms.forEach((x,i)=>{
+    const bx = L+i*bw+3, w = bw-6; let top = B;
+    g += `<g class="bar" data-act="month" data-m="${i}"><rect x="${L+i*bw}" y="${T-8}" width="${bw}" height="${B-T+26}" fill="${i===sel?'rgba(59,91,219,.09)':'transparent'}" rx="4"/>`;
+    STACK.forEach(k=>{ const v = x.P[k]; if(v<0.05) return; const hgt = hh(v); top -= hgt; g += `<rect class="b" x="${bx}" y="${top}" width="${w}" height="${hgt}" fill="${SOURCES[k].color}"/>`; });
+    if(x.imp>0.05){ const hgt = hh(x.imp); top -= hgt; g += `<rect x="${bx}" y="${top}" width="${w}" height="${hgt}" fill="url(#hatch)"/>`; }
+    g += `<line x1="${bx-2}" x2="${bx+w+2}" y1="${y(x.D)}" y2="${y(x.D)}" stroke="#1C2A35" stroke-width="2.5" stroke-linecap="round"/>`;
+    g += `<text x="${bx+w/2}" y="${B+14}" text-anchor="middle" style="${i===sel?'fill:var(--ink)':''}">${MS[i][0]}</text>`;
+    if(!x.peakOK && Y.totalMW>0) g += `<text x="${bx+w/2}" y="${B+27}" text-anchor="middle" style="fill:#E8A317;font-size:11px">⚠</text>`;
+    g += `</g>`;
+  });
+  return `<svg class="csvg" viewBox="0 0 ${W} ${H+4}"><text x="2" y="9">GWh</text>${g}</svg>`;
+}
+
+/* ---------- gym: venstre kolonne ---------- */
+function gymLeftHTML(){
+  const s = gym.step;
+  if(s===1) return `<div class="panel ws">
+    <div class="ws-k">🔬 Arbejdsområde · Trin 1 af 4</div><h2>Undersøg byens energibehov</h2>
+    <p>Forsyningsselskabet har sendt jer byens elforbrug måned for måned. Før I kan bygge et energisystem, skal I vide, hvor meget energi byen skal bruge – og hvornår.</p>
+    <div class="sec"><h4>Elforbrug pr. måned <span class="src">Datasæt</span></h4><p class="hint">Klik på en måned for at se den i byen.</p>
+      <div class="chart">${chartDemand(gym.month)}</div>
+      <div class="tbl-wrap" style="margin-top:10px"><table class="dtable"><tr><th>Måned</th>${MS.map(m=>`<th>${m}</th>`).join('')}</tr>
+        <tr><td><b>GWh</b></td>${DEM.map((v,i)=>`<td data-mi="${i}" class="${i===gym.month?'mon':''}">${v}</td>`).join('')}</tr>
+        <tr><td><b>Dage</b></td>${DIM.map(v=>`<td>${v}</td>`).join('')}</tr></table></div>
+    </div>
+    <div class="sec"><h4>Beregn</h4><p class="hint">Skriv jeres svar og tryk "Tjek svar". Brug komma som decimaltegn.</p>${['t11','t12','t13'].map(taskHTML).join('')}</div>
+    <div class="sec"><h4>Overvej</h4><p class="hint" style="margin:0">Hvorfor bruger byen mere strøm om vinteren? Og hvad betyder det, at forbruget svinger – både over året og i løbet af et døgn? (Om aftenen i januar bruger byen ca. 40 % mere end månedens gennemsnit.)</p></div>
+    <div class="nextrow"><button class="btn primary" data-act="step" data-s="2">Videre: Undersøg energikilderne →</button></div></div>`;
+
+  if(s===2) return `<div class="panel ws">
+    <div class="ws-k">🔬 Arbejdsområde · Trin 2 af 4</div><h2>Undersøg energikilderne</h2>
+    <p>Et kraftværk har en <b>installeret effekt</b> i MW – men det producerer sjældent fuldt hele tiden. <b>Kapacitetsfaktoren</b> (CF) fortæller, hvor stor en del af den maksimale produktion kilden i gennemsnit leverer.</p>
+    <div class="formula">E = P × CF × t<small><b>E</b>: energi (MWh) · <b>P</b>: installeret effekt (MW) · <b>CF</b>: kapacitetsfaktor (0–1) · <b>t</b>: tid i timer (et år = 8.760 h)<br>Eksempel: 10 MW vind × 0,33 × 8.760 h = 28.908 MWh ≈ 29 GWh om året</small></div>
+    <div class="sec"><h4>Fakta om energikilderne <span class="src">Datablad</span></h4>
+      <div class="tbl-wrap"><table class="dtable"><tr><th>Kilde</th><th>CF (år)</th><th>CO₂ g/kWh</th><th>Investering<br>mio. kr./MW</th><th>Drift<br>kr./MWh</th><th>Styrbar?</th></tr>
+      ${ORDER.map(k=>`<tr><td class="k"><i style="background:${SOURCES[k].color}"></i>${SOURCES[k].name}</td><td>${GS[k].cf}</td><td>${GS[k].g}</td><td>${GS[k].inv}</td><td>${GS[k].kr}</td><td style="text-align:left">${GS[k].styr}</td></tr>`).join('')}</table></div>
+      <p class="hint" style="margin-top:8px">CO₂ er regnet over hele levetiden (byggeri, drift, brændsel). Import koster ${IMP_KR} kr./MWh og udleder ca. ${IMP_G} g/kWh. Kraftværker afskrives over ${LIFE} år. Et batteri lagrer strøm i op til 4 timer og producerer ikke selv.</p></div>
+    <div class="sec"><h4>Sol og vind gennem året <span class="src">Målinger</span></h4><p class="hint">Kapacitetsfaktor pr. måned. Klik for at se måneden i byen.</p><div class="chart">${chartCF(gym.month)}</div></div>
+    <div class="sec"><h4>Beregn</h4>${['t21','t22','t23'].map(taskHTML).join('')}</div>
+    <div class="nextrow"><button class="btn primary" data-act="step" data-s="3">Videre: Byg systemet →</button></div></div>`;
+
+  if(s===3){
+    const chips = [];
+    if(gym.res.t21==='ok') chips.push(`<button class="ch e" data-act="transfer" data-k="vind" data-v="${gym.val.t21}">🌬️ Vind ${gym.val.t21} MW (opg. 2.1)</button>`);
+    if(gym.res.t12==='ok') chips.push(`<span class="ch">Gns. behov 125 MW (opg. 1.2)</span>`);
+    if(gym.res.t11==='ok') chips.push(`<span class="ch">Årsforbrug 1.095 GWh (opg. 1.1)</span>`);
+    return `<div class="panel ws" style="padding:18px">
+      <div class="ws-k">⚙️ Trin 3 af 4</div><h2>Byg energisystemet</h2>
+      <p style="font-size:13.5px">Indtast hvor mange MW I vil installere. Byen og graferne regner med det samme.</p>
+      <div class="fromcalc"><b>Fra jeres beregninger</b><div class="chips">${chips.length?chips.join(''):'<span style="color:var(--muted);font-weight:700">Løs opgaverne i trin 1–2, så dukker jeres egne tal op her.</span>'}</div></div>
+      <div class="inst-list">${ORDER.map(k=>`<div class="inst ${gym.mw[k]?'':'zero'}" id="inst-${k}" style="--c:${SOURCES[k].color}">
+        <div class="ico">${iconHTML(k,3)}</div>
+        <div><div class="in-top"><b>${SOURCES[k].name}</b><div class="num"><button data-act="mw" data-k="${k}" data-d="-10" aria-label="Mindre">−</button><input data-mw="${k}" value="${gym.mw[k]}" inputmode="numeric" aria-label="MW ${SOURCES[k].name}"><span>MW</span><button data-act="mw" data-k="${k}" data-d="10" aria-label="Mere">+</button></div></div>
+        <div class="calc" id="calc-${k}"></div></div></div>`).join('')}</div>
+      <div class="trow"><button class="btn sm" data-act="example">Indlæs eksempel</button><button class="lnk" data-act="clearMW" style="color:var(--muted)">Nulstil</button>
+        <button class="btn sm primary" data-act="step" data-s="4" style="margin-left:auto">Test året →</button></div></div>`;
+  }
+
+  return `<div class="panel ws" style="padding:18px">
+    <div class="ws-k">📈 Trin 4 af 4</div><h2>Test gennem året</h2>
+    <p style="font-size:13.5px">Afspil året måned for måned under byen, og find systemets svage punkter. Justér i trin 3, og sammenlign jeres løsninger.</p>
+    <div class="sec" style="margin-top:12px"><h4>Jeres system i tal</h4><div class="facts" id="gFacts"></div></div>
+    <div class="sec"><h4>Stresstest</h4>
+      <button class="toggle ${gym.stress?'on':''}" data-act="stress"><span class="sw"></span><span>Vindstille januar: vinden falder til CF 0,05 hele måneden. Hvor afhængige er I af vind?</span></button></div>
+    <div class="sec"><h4>Analysér</h4>
+      ${[['q1','Er der nok energi på alle tidspunkter? Hvornår opstår underskud og overskud – og hvorfor?'],
+         ['q2','Hvor afhængige er I af enkelte energikilder? Hvad sker der, hvis den største svigter?'],
+         ['q3','Hvad betyder jeres valg for økonomi og CO₂? Hvad er dyrest: investering, drift eller import?'],
+         ['q4','Hvad ville I ændre? Gem en ny løsning, og sammenlign den med den første.']].map(([id,q])=>
+        `<div class="aq"><label for="${id}">${q}</label><textarea id="${id}" data-note="${id}" placeholder="Jeres argumenter…">${gym.notes[id]||''}</textarea></div>`).join('')}</div>
+    <div class="sec"><h4>Sammenlign løsninger</h4><div id="gSaved"></div>
+      <div class="trow"><button class="btn sm primary" data-act="save">💾 Gem nuværende løsning</button><button class="lnk" data-act="step" data-s="3">← Justér i trin 3</button></div></div>
+  </div>`;
+}
+
+function calcLine(k, Y){
+  const mw = gym.mw[k], E = Y.P[k];
+  if(k==='bat') return mw ? `${fmt0(mw)} MW × 4 h = ${fmt0(mw*4)} MWh lager · tæller med i spidslast-testen` : 'Lagrer strøm i op til 4 timer';
+  if(GS[k].flex){ const mx = mw*GS[k].flex*8.76;
+    return mw ? `maks. ${fmt0(mw)} MW × ${fmt(GS[k].flex,2)} × 8.760 h = ${fmt0(mx)} GWh · brugt i år: ${fmt0(E)} GWh` : `Regulerbar: bruges kun, når der mangler strøm`; }
+  const cf = k==='sol' ? 0.107 : k==='vind' ? 0.333 : GS[k].avail;
+  return mw ? `${fmt0(mw)} MW × ${fmt(cf,2)} × 8.760 h ≈ ${fmt0(E)} GWh/år` : `CF ${GS[k].cf} · ${GS[k].g} g CO₂/kWh`;
+}
+
+function gymFactsHTML(Y){
+  if(!Y.totalMW) return `<div class="fact y">⚙️ Byg først et system i trin 3.</div>`;
+  const f = [];
+  if(Y.impMonths.length){ const w = [...Y.impMonths].sort((a,b)=>b.imp-a.imp)[0];
+    f.push(['r',`⚡ Underskud i ${Y.impMonths.length} måned${Y.impMonths.length>1?'er':''} – i alt ${fmt0(Y.imp)} GWh import. Størst i ${MONTHS[w.m].toLowerCase()} (${fmt0(w.imp)} GWh).`]); }
+  else f.push(['g','✓ Nok energi i alle måneder – ingen import.']);
+  if(Y.peakFails.length) f.push(['y',`⚠ Spidslasten kan ikke dækkes i ${Y.peakFails.map(x=>MS[x.m].toLowerCase()).join(', ')}. Mangler op til ${fmt0(Math.max(...Y.peakFails.map(x=>x.peak-x.firm)))} MW styrbar effekt.`]);
+  else f.push(['g','✓ Spidslasten kan dækkes hele året – også en kold, vindstille aften.']);
+  const ex = Y.ms.filter(x=>x.exp>0.5);
+  if(ex.length) f.push(['',`☀️ Overskud i ${ex.length} måned${ex.length>1?'er':''} – ${fmt0(Y.exp)} GWh eksporteres til ${EXP_KR} kr./MWh.`]);
+  f.push([Y.topShare>.5?'y':'',`🧩 Største kilde: ${SOURCES[Y.top].name} med ${Math.round(Y.topShare*100)} % af produktionen.`]);
+  f.push(['',`🏭 CO₂: ${fmt0(Y.co2/1000)} kt om året. (Til sammenligning: en by kun på kul ≈ ${fmt0(1095*820/1000)} kt.)`]);
+  f.push(['',`💰 ${fmt0(Y.annual)} mio. kr. om året = ${fmt0(Y.invest)} mio. kr. investering / ${LIFE} år + ${fmt0(Y.drift)} mio. kr. drift og import.`]);
+  return f.map(([c,t])=>`<div class="fact ${c}">${t}</div>`).join('');
+}
+
+function gymSavedHTML(){
+  if(!gym.saved.length) return `<p class="hint" style="margin:0">Ingen gemte løsninger endnu. Gem jeres første system, justér det, og gem igen.</p>`;
+  const short = mw => ORDER.filter(k=>mw[k]).map(k=>`${SOURCES[k].name.slice(0,4)} ${mw[k]}`).join(' · ');
+  return `<div class="tbl-wrap"><table class="dtable"><tr><th>Løsning</th><th>Import<br>GWh</th><th>Spidslast</th><th>CO₂<br>kt</th><th>Mio. kr.<br>/år</th><th></th></tr>
+    ${gym.saved.map((s,i)=>`<tr><td><b>${s.name}</b><div style="font-size:11px;color:var(--muted);white-space:normal;max-width:150px">${short(s.mw)}</div></td>
+      <td style="${s.imp>0.5?'color:var(--bad);font-weight:800':''}">${fmt0(s.imp)}</td><td>${s.peakFails?`⚠ ${s.peakFails} mdr.`:'✓'}</td><td>${fmt0(s.co2/1000)}</td><td>${fmt0(s.annual)}</td>
+      <td><button class="lnk" data-act="load" data-i="${i}">Indlæs</button></td></tr>`).join('')}</table></div>`;
+}
+
+/* ---------- gym render ---------- */
+function renderGym(force){
+  const s = gym.step;
+  $('#game').dataset.layout = s<=2 ? 'research' : 'build';
+  const key = 'gym'+s;
+  if(force || gym.leftKey!==key){
+    const focusId = document.activeElement?.dataset?.tin ? `[data-tin="${document.activeElement.dataset.tin}"][data-f="${document.activeElement.dataset.f}"]` : null;
+    $('#colL').innerHTML = gymLeftHTML();
+    if(gym.leftKey!==key) window.scrollTo({top:0, behavior:'smooth'});
+    gym.leftKey = key;
+    if(focusId && !force) $(focusId)?.focus();
+  }
+  renderGymLive();
+}
+
+function renderGymLive(){
+  const Y = gymYear(), m = gym.month, x = Y.ms[m], s = gym.step, built = Y.totalMW>0;
+  // Scene
+  const pieces = [], flows = [];
+  ORDER.forEach((k,i)=>{
+    const mw = gym.mw[k]; if(!mw) return;
+    const pos = G_POS[i], E = x.P[k], max = mw*x.h/1000;
+    let note = k==='bat' ? `${fmt0(mw*4)} MWh lager` : `${fmt(E,1)} GWh`;
+    if(GS[k].flex && E<0.05) note = 'Reserve';
+    const spin = k==='vind' ? ((gym.stress&&m===0) ? 4 : 0.27/Math.max(.05,CFV[m])) : 2;
+    pieces.push({i, pos, sm:true, kind:k, val:`${fmt0(mw)} MW`, cap: k==='bat'?100:E/max*100, note, spin});
+    if(k!=='bat') flows.push({pos, color:SOURCES[k].color, amt:E/x.D*4});
+  });
+  const edges = [];
+  if(built && x.imp>0.05) edges.push({side:'l', color:'#7D8B96', title:'🌍 Import', text:`${fmt(x.imp,1)} GWh`, amt:x.imp/x.D*4});
+  if(built && x.exp>0.05) edges.push({side:'l', color:'#1FA36B', title:'🤝 Eksport', text:`${fmt(x.exp,1)} GWh`, amt:x.exp/x.D*4, rev:true});
+  let alert = null;
+  if(!built) alert = {cls:'info', text:`📊 ${MONTHS[m]}: byen bruger ${DEM[m]} GWh`};
+  else if(x.imp>0.05) alert = {text:`⚡ Underskud: ${fmt(x.imp,1)} GWh skal importeres`};
+  else if(!x.peakOK) alert = {cls:'warn', text:`⚠ Nok energi – men ikke nok effekt i spidslast`};
+  else if(x.exp>0.05) alert = {cls:'good', text:`💡 Dækket · overskud ${fmt(x.exp,1)} GWh`};
+  else alert = {cls:'good', text:'💡 Byen er dækket hele måneden'};
+  const sc = MSCENE[m];
+  drawScene({scene:sc, sol:CFS[m]/.19, vind:(gym.stress&&m===0)?0:CFV[m]/.45, pieces, flows, edges, alert,
+    cov: built ? x.cov : 1,
+    badge:`<div class="di">${MICON[sc]}</div><div><b>${MONTHS[m]} · ${DIM[m]} dage</b><small>Forbrug ${DEM[m]} GWh · gns. ${fmt0(x.D*1000/x.h)} MW · spidslast ca. ${fmt0(x.peak)} MW<br>Sol CF ${fmt(CFS[m],2)} · vind CF ${fmt((gym.stress&&m===0)?0.05:CFV[m],2)}</small></div>`});
+
+  // Månedsbar
+  $('#below').innerHTML = `<div class="panel player"><div class="ctrl">
+      <button data-act="mprev" aria-label="Forrige måned">◀</button><button class="play" data-act="mplay" aria-label="Afspil året">${playTimer?'❚❚':'▶'}</button><button data-act="mnext" aria-label="Næste måned">▶▶</button></div>
+    <div class="months">${Y.ms.map((q,i)=>`<button class="mo ${i===m?'on':''} ${!built?'':q.imp>0.05?'bad':!q.peakOK?'warn':'ok'}" data-act="month" data-m="${i}" title="${MONTHS[i]}">${MS[i]}<i></i></button>`).join('')}</div></div>`;
+
+  // Venstre: live-dele
+  if(s===3) ORDER.forEach(k=>{
+    const c = $('#calc-'+k); if(c) c.textContent = calcLine(k, Y);
+    const r = $('#inst-'+k); if(r) r.classList.toggle('zero', !gym.mw[k]);
+    const inp = $(`[data-mw="${k}"]`); if(inp && document.activeElement!==inp) inp.value = gym.mw[k];
+  });
+  if(s===4){ const f = $('#gFacts'); if(f) f.innerHTML = gymFactsHTML(Y); const sv = $('#gSaved'); if(sv) sv.innerHTML = gymSavedHTML(); }
+  if(s<=2){ // opdatér grafernes valgte måned uden at genopbygge opgaverne
+    const ch = $('#colL .chart'); if(ch) ch.innerHTML = s===1 ? chartDemand(m) : chartCF(m);
+    $$('#colL .dtable td[data-mi]').forEach(td=>td.classList.toggle('mon', +td.dataset.mi===m));
+  }
+  if(s>=3) $('#colR').innerHTML = gymResultsHTML(Y, x);
+}
+
+function gymResultsHTML(Y, x){
+  const built = Y.totalMW>0;
+  let st;
+  if(!built) st = ['idle','⚙️','Indtast MW for at bygge systemet','Start med jeres beregnede tal – eller indlæs eksemplet.'];
+  else if(Y.impMonths.length) st = ['bad','🔌',`Underskud i ${Y.impMonths.length} måned${Y.impMonths.length>1?'er':''}`,`${fmt0(Y.imp)} GWh skal importeres i løbet af året.`];
+  else if(Y.peakFails.length) st = ['warn','⚠️','Nok energi – men ikke nok effekt',`Spidslasten kan ikke dækkes i ${Y.peakFails.length} måned${Y.peakFails.length>1?'er':''}.`];
+  else st = ['ok','✅','Systemet holder hele året', Y.exp>1?`${fmt0(Y.exp)} GWh overskud kan eksporteres.`:'Energi og spidslast er dækket i alle måneder.'];
+  const cov = Math.round((Y.D - Y.imp)/Y.D*100);
+  const rows = STACK.filter(k=>x.P[k]>0.05).map(k=>`<div class="mrow"><i style="background:${SOURCES[k].color}"></i><span>${SOURCES[k].name}</span><span>${fmt(x.P[k],1)} GWh</span><span class="bb"><u style="width:${x.P[k]/x.D*100}%; background:${SOURCES[k].color}"></u></span></div>`).join('')
+    + (x.imp>0.05?`<div class="mrow"><i style="background:#F08A8D"></i><span>Import</span><span>${fmt(x.imp,1)} GWh</span><span class="bb"><u style="width:${x.imp/x.D*100}%; background:#F08A8D"></u></span></div>`:'')
+    + (x.exp>0.05?`<div class="mrow"><i style="background:#1FA36B"></i><span>Eksport</span><span>−${fmt(x.exp,1)} GWh</span><span class="bb"></span></div>`:'');
+  return `
+    <div class="status ${st[0]}"><div class="si">${st[1]}</div><div><b>${st[2]}</b><small>${st[3]}</small></div></div>
+    <div class="kgrid">
+      <div class="tile"><h3><span>Egenproduktion</span><span class="pct ${built&&cov>=100?'ok':'bad'}">${built?cov:0} %</span></h3><div class="big">${fmt0(Y.prod)} <small>GWh</small></div><div class="sub">behov 1.095 GWh/år</div></div>
+      <div class="tile"><h3>Import</h3><div class="big" style="${Y.imp>0.5?'color:var(--bad)':''}">${fmt0(Y.imp)} <small>GWh</small></div><div class="sub">${Y.impMonths.length} måneder med underskud</div></div>
+      <div class="tile"><h3>CO₂</h3><div class="big">${fmt0(Y.co2/1000)} <small>kt/år</small></div><div class="sub">${built?`${fmt0(Y.co2/1095)} g pr. kWh i snit`:'–'}</div></div>
+      <div class="tile"><h3>Omkostning</h3><div class="big">${fmt0(Y.annual)} <small>mio./år</small></div><div class="sub">investering ${fmt0(Y.invest)} mio. kr.</div></div>
+    </div>
+    <div class="tile"><h3><span>Produktion måned for måned</span><span style="text-transform:none;letter-spacing:0">▬ behov</span></h3>
+      <div class="chart" style="margin-top:8px">${chartYear(Y, gym.month)}</div>
+      <div class="elegend">${STACK.filter(k=>Y.P[k]>0.5).map(k=>`<span><i style="background:${SOURCES[k].color}"></i>${SOURCES[k].name}</span>`).join('')}${Y.imp>0.5?'<span><i style="background:repeating-linear-gradient(45deg,#F08A8D 0 2px,#FDE4E4 2px 4px)"></i>Import</span>':''}${Y.peakFails.length&&built?'<span>⚠ spidslast ikke dækket</span>':''}</div>
+      ${gym.step===3?`<div class="trow"><button class="btn sm" data-act="save" ${built?'':'disabled'}>💾 Gem som løsning ${String.fromCharCode(65+gym.saved.length)}</button><span class="sub">Sammenlign i trin 4</span></div>`:''}
+    </div>
+    <div class="tile"><h3><span>${MONTHS[x.m]} i detaljer</span><span class="pct ${!built?'':x.imp>0.05?'bad':x.peakOK?'ok':'warn'}">${built?Math.round(x.cov*100)+' %':'–'}</span></h3>
+      <div class="sub" style="margin:4px 0 8px">Behov ${x.D} GWh · ${x.h} timer</div>
+      ${rows || '<div class="sub">Ingen produktion endnu.</div>'}
+      <div class="peakbox ${x.peakOK?'ok':'bad'}">${x.peakOK?'✓':'⚠'} Spidslast: en kold, vindstille aften kræver ca. <b>${fmt0(x.peak)} MW</b>. Jeres styrbare effekt: <b>${fmt0(x.firm)} MW</b>.<br><span style="font-weight:600">Tæller med: gas, kul, biomasse, atom, vand og batteri. Sol tæller ikke, vind kun 5 %.</span></div>
+    </div>`;
+}
+
+function gSave(){
+  const Y = gymYear(); if(!Y.totalMW){ toast('Byg først et system'); return; }
+  const name = 'Løsning '+String.fromCharCode(65+gym.saved.length);
+  gym.saved.push({name, mw:{...gym.mw}, imp:Y.imp, co2:Y.co2, annual:Y.annual, peakFails:Y.peakFails.length});
+  toast(`${name} er gemt`); renderGym(true);
+}
+function setMW(k, v){ gym.mw[k] = clamp(Math.round(v), 0, 2000); renderGymLive(); }
+
+/* =========================================================
+   Fælles chrome, navigation og hændelser
+   ========================================================= */
+function renderChrome(){
+  document.body.dataset.mode = state.mode;
+  $$('.mode').forEach(b=>b.classList.toggle('on', b.dataset.m===state.mode));
+  $('#mission').innerHTML = state.mode==='fs'
+    ? 'Byen bruger <b>3 GWh om dagen</b>. I har <b>5 byggegrunde</b> og <b>12 mønter</b>. Byg et energisystem – og hold lyset tændt hele året.'
+    : 'Byen bruger ca. <b>1.095 GWh om året</b>. Undersøg data, regn jer frem til behovet, og dimensionér et energisystem i <b>MW</b>.';
+  const steps = state.mode==='fs' ? FS_STEPS : GYM_STEPS, cur = state.mode==='fs' ? fs.step : gym.step;
+  $('#stepper').innerHTML = steps.map((s,i)=>{
+    const n = i+1, can = state.mode==='gym' ? n!==cur : (n===1 && cur!==1) || (n===4 && fs.year?.done);
+    const done = state.mode==='fs' ? n<cur : (n===1 && ['t11','t12','t13'].every(t=>gym.res[t]==='ok')) || (n===2 && ['t21','t22','t23'].every(t=>gym.res[t]==='ok'));
+    return `<button class="step ${n===cur?'on':''} ${done?'done':''}" ${can?`data-act="step" data-s="${n}"`:'disabled'}><span class="n">${done?'✓':n}</span><span><b>${s[0]}</b><small>${s[1]}</small></span></button>`;
+  }).join('<span class="sarr">›</span>');
+}
+function render(force){
+  renderChrome();
+  if(state.mode==='fs'){ gym.leftKey=''; renderFS(); }
+  else { $('#modal').innerHTML=''; renderGym(force); }
+}
+function stopPlay(){ clearInterval(playTimer); playTimer = null; }
+function goStep(n){
+  stopPlay();
+  if(state.mode==='gym'){ gym.step = n; render(); return; }
+  if(n===1){ if(fs.year && !fs.year.done) toast('Året starter forfra, når I har ændret systemet'); fs.year = null; fs.step = 1; fs.modal = false; render(); }
+  if(n===4 && fs.year?.done){ fs.modal = true; render(); }
+}
+function resetMode(){
+  stopPlay();
+  if(state.mode==='fs'){ fs.slots = Array(SLOT_COUNT).fill(null); fs.year = null; fs.step = 1; fs.modal = false; toast('Byen er ryddet – prøv en ny sammensætning'); }
+  else { Object.assign(gym, {step:1, mw:zeroMW(), month:0, ans:{}, res:{}, val:{}, hint:{}, facit:{}, notes:{}, saved:[], stress:false, leftKey:''}); toast('Gymnasieforløbet er nulstillet'); }
+  render(true);
+}
+function setMonth(i){ gym.month = (i+12)%12; renderGymLive(); }
+function playMonths(){
+  if(playTimer){ stopPlay(); renderGymLive(); return; }
+  if(gym.month===11) gym.month = -1;
+  playTimer = setInterval(()=>{ if(gym.month>=11){ stopPlay(); renderGymLive(); return; } gym.month++; renderGymLive(); }, 1400);
+  gym.month = Math.max(0, gym.month); renderGymLive();
+}
+
+document.addEventListener('click', e=>{
+  const el = e.target.closest('[data-act]'); if(!el || el.disabled) return;
+  const a = el.dataset.act, d = el.dataset;
+  if(a==='closeBg' && e.target!==el) return;
+  switch(a){
+    case 'mode': if(state.mode!==d.m){ stopPlay(); state.mode = d.m; render(true); } break;
+    case 'reset': resetMode(); break;
+    case 'step': goStep(+d.s); break;
+    case 'rm': e.stopPropagation(); fsRemove(+d.i); break;
+    case 'startYear': startYear(); break;
+    case 'fsAct': fsAct(d.o); break;
+    case 'fsUndo': fsUndo(); break;
+    case 'nextDay': nextDay(); break;
+    case 'openModal': fs.modal = true; render(); break;
+    case 'closeModal': case 'closeBg': fs.modal = false; render(); break;
+    case 'fsEdit': fs.year = null; fs.step = 1; fs.modal = false; render(); toast('Byg videre – jeres brikker står der stadig'); break;
+    case 'fsReplay': fs.modal = false; startYear(); break;
+    case 'month': stopPlay(); setMonth(+d.m); break;
+    case 'mprev': stopPlay(); setMonth(gym.month-1); break;
+    case 'mnext': stopPlay(); setMonth(gym.month+1); break;
+    case 'mplay': playMonths(); break;
+    case 'check': gCheck(d.t); break;
+    case 'hint': gym.hint[d.t] = !gym.hint[d.t]; renderGym(true); break;
+    case 'facit': gFacit(d.t); break;
+    case 'transfer': gym.mw[d.k] = +d.v; toast(`${d.v} MW ${SOURCES[d.k].name.toLowerCase()} er bygget i byen`); renderGym(true); break;
+    case 'mw': setMW(d.k, gym.mw[d.k] + (+d.d)); break;
+    case 'example': gym.mw = {...EXAMPLE}; renderGym(true); toast('Eksempel: 150 MW vind, 100 MW sol, 40 MW biomasse, 120 MW gas, 50 MW batteri'); break;
+    case 'clearMW': gym.mw = zeroMW(); renderGym(true); break;
+    case 'save': gSave(); break;
+    case 'load': gym.mw = {...gym.saved[+d.i].mw}; toast(`${gym.saved[+d.i].name} er indlæst`); renderGym(true); break;
+    case 'stress': gym.stress = !gym.stress; if(gym.stress) gym.month = 0; renderGym(true); break;
+  }
+});
+document.addEventListener('input', e=>{
+  const t = e.target;
+  if(t.dataset.tin){ (gym.ans[t.dataset.tin] ||= [])[+t.dataset.f] = t.value; }
+  if(t.dataset.mw){ const v = num(t.value); gym.mw[t.dataset.mw] = isNaN(v) ? 0 : clamp(Math.round(v),0,2000); renderGymLive(); }
+  if(t.dataset.note){ gym.notes[t.dataset.note] = t.value; }
+});
+document.addEventListener('keydown', e=>{
+  const tag = e.target.tagName;
+  if(e.key==='Enter' && e.target.dataset?.tin){ e.preventDefault(); gCheck(e.target.dataset.tin); return; }
+  if(e.key==='Escape' && fs.modal){ fs.modal = false; render(); return; }
+  if(['INPUT','TEXTAREA','SELECT'].includes(tag)) return;
+  if(state.mode==='gym'){
+    if(e.key==='ArrowRight'){ stopPlay(); setMonth(gym.month+1); }
+    if(e.key==='ArrowLeft'){ stopPlay(); setMonth(gym.month-1); }
+    if(e.key===' '){ e.preventDefault(); playMonths(); }
+  }
+});
+
+/* ---------- Drag & drop (folkeskole, trin 1) ---------- */
+let drag = null;
+document.addEventListener('pointerdown', e=>{
+  if(state.mode!=='fs' || fs.step!==1 || fs.year) return;
+  if(e.button!==undefined && e.button!==0) return;
+  const card = e.target.closest('.card');
+  if(card) return startDrag(e, {kind:card.dataset.kind, from:null});
+  const sl = e.target.closest('.slot.filled.drag');
+  if(sl && !e.target.closest('.rm')) startDrag(e, {kind:fs.slots[+sl.dataset.i], from:+sl.dataset.i});
+});
+function startDrag(e, payload){
+  e.preventDefault();
+  drag = {...payload, x0:e.clientX, y0:e.clientY, moved:false, ghost:null, over:null};
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp, {once:true});
+  window.addEventListener('pointercancel', cancelDrag, {once:true});
+}
+function slotAt(x,y){ const el = document.elementFromPoint(x,y), s = el && el.closest('#slots .slot'); return s ? +s.dataset.i : null; }
+function onMove(e){
+  if(!drag) return;
+  if(!drag.moved && Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0) > 6){
+    drag.moved = true;
+    const s = SOURCES[drag.kind], g = document.createElement('div');
+    g.className = 'ghost'; g.style.setProperty('--c', s.color);
+    g.innerHTML = `<span class="gi">${iconHTML(drag.kind,1)}</span>${s.name}`;
+    document.body.appendChild(g); drag.ghost = g;
+    if(drag.from!==null) $(`#slots .slot[data-i="${drag.from}"]`).style.opacity = .35;
+  }
+  if(!drag.moved) return;
+  drag.ghost.style.left = e.clientX+'px'; drag.ghost.style.top = e.clientY+'px';
+  const t = slotAt(e.clientX, e.clientY);
+  if(t!==drag.over){
+    $$('.slot.over').forEach(s=>s.classList.remove('over'));
+    if(t!==null) $(`#slots .slot[data-i="${t}"]`).classList.add('over');
+    drag.over = t;
+  }
+  drag.ghost.classList.toggle('remove', drag.from!==null && t===null);
+}
+function onUp(e){
+  window.removeEventListener('pointermove', onMove);
+  if(!drag) return;
+  const d = drag; drag = null;
+  if(d.ghost) d.ghost.remove();
+  if(!d.moved){
+    if(d.from===null){
+      const free = fs.slots.indexOf(null);
+      if(free<0){ toast('Alle 5 byggegrunde er brugt – fjern eller udskift en brik'); const dots = $('#dots'); if(dots){ dots.classList.remove('shake'); void dots.offsetWidth; dots.classList.add('shake'); } return; }
+      fsPlace(d.kind, free);
+    }
+    return;
+  }
+  const t = slotAt(e.clientX, e.clientY);
+  if(t!==null){
+    if(d.from===null){ const old = fs.slots[t]; fsPlace(d.kind, t); if(old && old!==d.kind) toast(`${SOURCES[old].name} er skiftet ud med ${SOURCES[d.kind].name}`); }
+    else if(t!==d.from){ [fs.slots[t], fs.slots[d.from]] = [fs.slots[d.from], fs.slots[t]]; fs.lastPlaced = t; render(); }
+    else render();
+  } else if(d.from!==null){ fsRemove(d.from); }
+}
+function cancelDrag(){ if(drag?.ghost) drag.ghost.remove(); drag = null; window.removeEventListener('pointermove', onMove); render(); }
+
+/* ========================================================= */
+buildWorld(); render(true);
+</script>
+</body>
+</html>
